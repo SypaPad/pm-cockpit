@@ -1,0 +1,14 @@
+export const VERSION = '0.1';
+
+// Écrit le titre et la version dans le conteneur reçu.
+// Isolée de main.js pour pouvoir être testée sans navigateur (avec jsdom).
+export function afficherAccueil(conteneur) {
+  const titre = document.createElement('h1');
+  titre.textContent = 'PM Cockpit';
+
+  const version = document.createElement('p');
+  version.className = 'version';
+  version.textContent = `Version ${VERSION}`;
+
+  conteneur.replaceChildren(titre, version);
+}

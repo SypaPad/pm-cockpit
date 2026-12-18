@@ -1,0 +1,14 @@
+{
+  "name": "pm-cockpit",
+  "version": "0.1.0",
+  "description": "Application web minimaliste de suivi de projets (projet d'apprentissage, données fictives).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "vitest": "^5.1.2"
+  }
+}

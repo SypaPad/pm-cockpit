@@ -1,0 +1,19 @@
+# Dépendances installées par npm (recréées par npm install / npm ci)
+node_modules/
+
+# Rapports de couverture de tests
+coverage/
+
+# Journaux
+*.log
+npm-debug.log*
+
+# Secrets éventuels : jamais dans le dépôt
+.env
+.env.*
+
+# Fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
