@@ -35,5 +35,7 @@ test('un projet illisible est écarté et signalé, les autres sont affichés', 
   await ouvrirLaPage();
 
   expect(document.querySelectorAll('.projet')).toHaveLength(1);
-  expect(document.querySelector('.avertissement').textContent).toBe('1 projet illisible a été écarté.');
+  expect(document.querySelector('.avertissement').textContent).toBe(
+    '1 projet illisible a été écarté. Il sera définitivement supprimé au prochain enregistrement.',
+  );
 });

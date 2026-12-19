@@ -81,21 +81,46 @@ describe('sécurité', () => {
 
 describe('projets écartés au chargement', () => {
   test('aucun message quand rien n’a été écarté', () => {
-    afficherPortefeuille(zone, [projetA], 0);
+    afficherPortefeuille(zone, [projetA], { ecartes: 0 });
 
     expect(zone.querySelector('.avertissement')).toBeNull();
   });
 
-  test('un projet écarté : message au singulier', () => {
-    afficherPortefeuille(zone, [projetA], 1);
+  test('un projet écarté : message au singulier, qui prévient de la suppression définitive', () => {
+    afficherPortefeuille(zone, [projetA], { ecartes: 1 });
 
-    expect(texte('.avertissement')).toBe('1 projet illisible a été écarté.');
+    expect(texte('.avertissement')).toBe(
+      '1 projet illisible a été écarté. Il sera définitivement supprimé au prochain enregistrement.',
+    );
   });
 
   test('plusieurs projets écartés : message au pluriel, même si la liste est vide', () => {
-    afficherPortefeuille(zone, [], 2);
+    afficherPortefeuille(zone, [], { ecartes: 2 });
 
-    expect(texte('.avertissement')).toBe('2 projets illisibles ont été écartés.');
+    expect(texte('.avertissement')).toBe(
+      '2 projets illisibles ont été écartés. Ils seront définitivement supprimés au prochain enregistrement.',
+    );
     expect(texte('.etat-vide')).toBe('Pas de projet dans le portefeuille actuellement');
+  });
+});
+
+describe('bouton « Modifier »', () => {
+  test('sans rappel onModifier, les cartes n’ont pas de bouton', () => {
+    afficherPortefeuille(zone, [projetA]);
+
+    expect(zone.querySelector('button')).toBeNull();
+  });
+
+  test('chaque carte a un bouton qui transmet son propre projet', () => {
+    const recus = [];
+    afficherPortefeuille(zone, [projetA, projetB], { onModifier: (projet) => recus.push(projet) });
+
+    const boutons = zone.querySelectorAll('.bouton-modifier');
+    boutons[1].click();
+
+    expect(boutons).toHaveLength(2);
+    expect(boutons[1].textContent).toBe('Modifier');
+    expect(boutons[1].getAttribute('aria-label')).toBe('Modifier Refonte intranet');
+    expect(recus).toEqual([projetB]);
   });
 });

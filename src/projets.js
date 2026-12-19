@@ -3,6 +3,7 @@
 // Un projet : { id, titre, pm, debut, fin, meteo }, dates au format AAAA-MM-JJ, fin = null si absente.
 
 export const METEOS = ['vert', 'orange', 'rouge'];
+export const LIBELLES_METEO = { vert: 'Vert', orange: 'Orange', rouge: 'Rouge' };
 
 const LIBELLES = { titre: 'Titre', pm: 'Nom du PM', debut: 'Date de début' };
 
