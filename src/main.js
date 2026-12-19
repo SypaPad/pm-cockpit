@@ -1,3 +1,6 @@
 import { afficherAccueil } from './accueil.js';
+import { demarrerApplication } from './application.js';
 
-afficherAccueil(document.getElementById('app'));
+const app = document.getElementById('app');
+afficherAccueil(app);
+demarrerApplication(app);

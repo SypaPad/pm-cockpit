@@ -1,4 +1,5 @@
-export const VERSION = '0.1';
+// Monter aussi la version de package.json (commande : npm version X.Y.0 --no-git-tag-version).
+export const VERSION = '0.2';
 
 // Écrit le titre et la version dans le conteneur reçu.
 // Isolée de main.js pour pouvoir être testée sans navigateur (avec jsdom).
