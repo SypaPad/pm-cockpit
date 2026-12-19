@@ -124,3 +124,18 @@ describe('bouton « Modifier »', () => {
     expect(recus).toEqual([projetB]);
   });
 });
+
+describe('bouton « Supprimer »', () => {
+  test('chaque carte a un bouton qui transmet son propre projet', () => {
+    const recus = [];
+    afficherPortefeuille(zone, [projetA, projetB], { onSupprimer: (projet) => recus.push(projet) });
+
+    const boutons = zone.querySelectorAll('.bouton-supprimer');
+    boutons[0].click();
+
+    expect(boutons).toHaveLength(2);
+    expect(boutons[0].textContent).toBe('Supprimer');
+    expect(boutons[0].getAttribute('aria-label')).toBe('Supprimer Migration CRM');
+    expect(recus).toEqual([projetA]);
+  });
+});

@@ -141,6 +141,13 @@ button {
   color: #fff;
 }
 
-.bouton-modifier {
+.actions-projet {
+  display: flex;
+  gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.bouton-supprimer {
+  color: #c62828;
+  border-color: #e8a5a5;
 }

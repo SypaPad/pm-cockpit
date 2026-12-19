@@ -30,6 +30,15 @@ function cliquerModifier(titre) {
   document.querySelector(`.bouton-modifier[aria-label="Modifier ${titre}"]`).click();
 }
 
+function cliquerSupprimer(titre) {
+  document.querySelector(`.bouton-supprimer[aria-label="Supprimer ${titre}"]`).click();
+}
+
+// Remplace la boîte de confirmation du navigateur : on décide d'avance si l'on clique OK (true) ou Annuler (false).
+function repondreALaConfirmation(reponse) {
+  return vi.spyOn(window, 'confirm').mockReturnValue(reponse);
+}
+
 const crm = { titre: 'Migration CRM', pm: 'Alice Martin', debut: '2026-12-01', fin: '2027-03-31', meteo: 'vert' };
 
 beforeEach(() => {
@@ -214,6 +223,102 @@ describe('modification', () => {
 
     expect(titresAffiches()).toEqual(['Migration CRM', 'Refonte intranet']);
     expect(stockes().map((p) => p.meteo)).toEqual(['vert', 'orange']);
+  });
+});
+
+describe('suppression', () => {
+  const intranet = { titre: 'Refonte intranet', pm: 'Bruno Petit', debut: '2026-10-15' };
+
+  test('confirmation refusée : le projet reste, à l’écran et dans le stockage', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    const avant = stockes();
+    const confirmation = repondreALaConfirmation(false);
+
+    cliquerSupprimer('Migration CRM');
+
+    expect(confirmation).toHaveBeenCalledWith('Supprimer le projet « Migration CRM » ?');
+    expect(titresAffiches()).toEqual(['Migration CRM']);
+    expect(stockes()).toEqual(avant);
+  });
+
+  test('confirmation acceptée : seul ce projet disparaît, à l’écran et dans le stockage', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    ajouter(intranet);
+    repondreALaConfirmation(true);
+
+    cliquerSupprimer('Migration CRM');
+
+    expect(titresAffiches()).toEqual(['Refonte intranet']);
+    expect(stockes().map((p) => p.titre)).toEqual(['Refonte intranet']);
+  });
+
+  test('après la suppression du dernier projet, l’état vide s’affiche', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    repondreALaConfirmation(true);
+
+    cliquerSupprimer('Migration CRM');
+
+    expect(document.querySelector('.etat-vide').textContent).toBe('Pas de projet dans le portefeuille actuellement');
+    expect(stockes()).toEqual([]);
+  });
+
+  test('une suppression est toujours effective après un rechargement', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    ajouter(intranet);
+    repondreALaConfirmation(true);
+    cliquerSupprimer('Refonte intranet');
+
+    ouvrirLaPage();
+
+    expect(titresAffiches()).toEqual(['Migration CRM']);
+  });
+
+  test('supprimer le projet en cours de modification remet le formulaire en mode ajout', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    cliquerModifier('Migration CRM');
+    repondreALaConfirmation(true);
+
+    cliquerSupprimer('Migration CRM');
+
+    expect(boutonValider().textContent).toBe('Ajouter');
+    expect(champ('titre').value).toBe('');
+    expect(champ('debut').disabled).toBe(false);
+  });
+
+  test('supprimer un autre projet pendant une modification ne l’interrompt pas', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    ajouter(intranet);
+    cliquerModifier('Migration CRM');
+    remplir({ meteo: 'rouge' });
+    repondreALaConfirmation(true);
+
+    cliquerSupprimer('Refonte intranet');
+    boutonValider().click();
+
+    expect(titresAffiches()).toEqual(['Migration CRM']);
+    expect(stockes()[0].meteo).toBe('rouge');
+  });
+
+  test('stockage bloqué : message, et le projet reste affiché', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    repondreALaConfirmation(true);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Stockage bloqué', 'SecurityError');
+    });
+
+    cliquerSupprimer('Migration CRM');
+
+    expect(erreurs()).toEqual([
+      "Impossible d'enregistrer dans ce navigateur (stockage plein ou bloqué). Les modifications n'ont pas été appliquées.",
+    ]);
+    expect(titresAffiches()).toEqual(['Migration CRM']);
   });
 });
 

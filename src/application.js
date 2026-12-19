@@ -2,7 +2,7 @@
 // les règles métier (projets.js), le stockage et l'affichage.
 import { creerFormulaire, MESSAGE_STOCKAGE } from './formulaire.js';
 import { afficherPortefeuille } from './portefeuille.js';
-import { ajouterProjet, modifierProjet } from './projets.js';
+import { ajouterProjet, modifierProjet, supprimerProjet } from './projets.js';
 import { charger, enregistrer } from './stockage.js';
 
 export function demarrerApplication(racine) {
@@ -19,7 +19,11 @@ export function demarrerApplication(racine) {
   afficher();
 
   function afficher() {
-    afficherPortefeuille(zoneListe, projets, { ecartes, onModifier: commencerModification });
+    afficherPortefeuille(zoneListe, projets, {
+      ecartes,
+      onModifier: commencerModification,
+      onSupprimer: supprimer,
+    });
   }
 
   function valider(donnees) {
@@ -33,17 +37,32 @@ export function demarrerApplication(racine) {
       return;
     }
 
-    try {
-      enregistrer(resultat.projets);
-    } catch {
-      formulaire.afficherErreurs([MESSAGE_STOCKAGE]); // rien n'est appliqué si l'enregistrement échoue
-      return;
-    }
-
-    projets = resultat.projets;
-    ecartes = 0; // les projets écartés viennent d'être définitivement supprimés du stockage
+    if (!appliquer(resultat.projets)) return;
     passerEnAjout();
     afficher();
+  }
+
+  function supprimer(projet) {
+    // confirm() ouvre la boîte « OK / Annuler » du navigateur et renvoie true si on clique OK.
+    if (!window.confirm(`Supprimer le projet « ${projet.titre} » ?`)) return;
+
+    if (!appliquer(supprimerProjet(projets, projet.id))) return;
+    // Le formulaire ne doit pas rester sur un projet qui n'existe plus.
+    if (idEnModification === projet.id) passerEnAjout();
+    afficher();
+  }
+
+  // Enregistre d'abord ; la liste en mémoire ne change que si l'enregistrement a réussi.
+  function appliquer(nouveauxProjets) {
+    try {
+      enregistrer(nouveauxProjets);
+    } catch {
+      formulaire.afficherErreurs([MESSAGE_STOCKAGE]);
+      return false;
+    }
+    projets = nouveauxProjets;
+    ecartes = 0; // les projets écartés viennent d'être définitivement supprimés du stockage
+    return true;
   }
 
   function commencerModification(projet) {
