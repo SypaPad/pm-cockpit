@@ -3,20 +3,18 @@ name: Tests et déploiement GitHub Pages
 on:
   push:
     branches: [main]
+  # Sur une pull request vers main : les tests seulement, pour vérifier avant la fusion.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
+# Pas de permissions globales : chaque job ne reçoit que ce dont il a besoin.
 
 jobs:
   tests:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +26,17 @@ jobs:
 
   deploiement:
     needs: tests
+    # Jamais depuis une pull request : seul main est publié.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Un seul déploiement à la fois ; les tests des PR ne font pas la queue derrière.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploiement.outputs.page_url }}
