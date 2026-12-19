@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, test } from 'vitest';
+import { afficherPortefeuille } from '../src/portefeuille.js';
+
+const projetA = { id: 'a', titre: 'Migration CRM', pm: 'Alice Martin', debut: '2026-12-01', fin: '2027-03-31', meteo: 'vert' };
+const projetB = { id: 'b', titre: 'Refonte intranet', pm: 'Bruno Petit', debut: '2026-10-15', fin: null, meteo: 'orange' };
+const projetC = { id: 'c', titre: 'Audit sécurité', pm: 'Chloé Durand', debut: '2026-09-01', fin: '2026-09-01', meteo: 'rouge' };
+
+let zone;
+
+beforeEach(() => {
+  document.body.innerHTML = '<section id="zone"></section>';
+  zone = document.getElementById('zone');
+});
+
+function texte(selecteur, racine = zone) {
+  return racine.querySelector(selecteur)?.textContent;
+}
+
+describe('état vide', () => {
+  test('sans projet, la page affiche le message prévu et aucune liste', () => {
+    afficherPortefeuille(zone, []);
+
+    expect(texte('.etat-vide')).toBe('Pas de projet dans le portefeuille actuellement');
+    expect(zone.querySelector('ul')).toBeNull();
+  });
+});
+
+describe('liste des projets', () => {
+  test('chaque projet montre titre, PM, dates au format JJ/MM/AAAA et météo', () => {
+    afficherPortefeuille(zone, [projetA]);
+    const carte = zone.querySelector('.projet');
+
+    expect(texte('.projet-titre', carte)).toBe('Migration CRM');
+    expect(texte('.projet-pm', carte)).toBe('PM : Alice Martin');
+    expect(texte('.projet-debut', carte)).toBe('Début : 01/12/2026');
+    expect(texte('.projet-fin', carte)).toBe('Fin : 31/03/2027');
+    expect(texte('.meteo', carte)).toBe('Météo : Vert');
+    expect(zone.querySelector('.etat-vide')).toBeNull();
+  });
+
+  test('sans date de fin, la ligne « Fin » n’apparaît pas', () => {
+    afficherPortefeuille(zone, [projetB]);
+
+    expect(zone.querySelector('.projet-fin')).toBeNull();
+  });
+
+  test('les projets sont affichés dans l’ordre, chacun avec la couleur de sa météo', () => {
+    afficherPortefeuille(zone, [projetA, projetB, projetC]);
+    const cartes = [...zone.querySelectorAll('.projet')];
+
+    expect(cartes.map((c) => texte('.projet-titre', c))).toEqual(['Migration CRM', 'Refonte intranet', 'Audit sécurité']);
+    expect(cartes.map((c) => c.querySelector('.meteo').className)).toEqual([
+      'meteo meteo-vert',
+      'meteo meteo-orange',
+      'meteo meteo-rouge',
+    ]);
+    expect(cartes.map((c) => texte('.meteo', c))).toEqual(['Météo : Vert', 'Météo : Orange', 'Météo : Rouge']);
+  });
+
+  test('un nouvel affichage remplace le précédent au lieu de s’y ajouter', () => {
+    afficherPortefeuille(zone, [projetA, projetB]);
+    afficherPortefeuille(zone, [projetC]);
+
+    expect(zone.querySelectorAll('.projet')).toHaveLength(1);
+  });
+});
+
+describe('sécurité', () => {
+  test('du HTML dans un titre ou un nom de PM est affiché comme du texte, sans créer d’élément', () => {
+    const piege = { ...projetA, titre: '<img src=x onerror="alert(1)">', pm: '<b>Alice</b>' };
+
+    afficherPortefeuille(zone, [piege]);
+
+    expect(texte('.projet-titre')).toBe('<img src=x onerror="alert(1)">');
+    expect(texte('.projet-pm')).toBe('PM : <b>Alice</b>');
+    expect(zone.querySelector('img')).toBeNull();
+    expect(zone.querySelector('b')).toBeNull();
+  });
+});
+
+describe('projets écartés au chargement', () => {
+  test('aucun message quand rien n’a été écarté', () => {
+    afficherPortefeuille(zone, [projetA], 0);
+
+    expect(zone.querySelector('.avertissement')).toBeNull();
+  });
+
+  test('un projet écarté : message au singulier', () => {
+    afficherPortefeuille(zone, [projetA], 1);
+
+    expect(texte('.avertissement')).toBe('1 projet illisible a été écarté.');
+  });
+
+  test('plusieurs projets écartés : message au pluriel, même si la liste est vide', () => {
+    afficherPortefeuille(zone, [], 2);
+
+    expect(texte('.avertissement')).toBe('2 projets illisibles ont été écartés.');
+    expect(texte('.etat-vide')).toBe('Pas de projet dans le portefeuille actuellement');
+  });
+});

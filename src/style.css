@@ -14,3 +14,61 @@ h1 {
   margin: 0;
   color: #616e7c;
 }
+
+/* Portefeuille */
+.portefeuille {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.projet {
+  background: #fff;
+  border: 1px solid #e4e7eb;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.projet-titre {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.projet p {
+  margin: 0.15rem 0;
+}
+
+/* Météo : pastille de couleur + texte (lisible aussi sans distinguer les couleurs) */
+.meteo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.meteo::before {
+  content: '';
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.meteo-vert { color: #1e7b34; }
+.meteo-orange { color: #b35c00; }
+.meteo-rouge { color: #c62828; }
+
+.etat-vide {
+  margin: 1.5rem 0 0;
+  color: #616e7c;
+}
+
+.avertissement {
+  margin: 1.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  background: #fff4e5;
+  border: 1px solid #f0b46a;
+  border-radius: 6px;
+}
