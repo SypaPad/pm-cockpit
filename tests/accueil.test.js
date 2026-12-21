@@ -12,7 +12,7 @@ test('la page d’accueil affiche le titre et la version', () => {
   afficherAccueil(app);
 
   expect(app.querySelector('h1').textContent).toBe('PM Cockpit');
-  expect(app.querySelector('.version').textContent).toBe('Version 0.2');
+  expect(app.querySelector('.version').textContent).toBe('Version 0.3');
 });
 
 // La version est écrite à trois endroits : ce test échoue si l'un d'eux est oublié lors d'une montée de version.
