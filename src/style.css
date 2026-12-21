@@ -176,3 +176,120 @@ button {
   color: #c62828;
   border-color: #e8a5a5;
 }
+
+/* Registre RAID : panneau ouvert sous la carte du projet */
+.registre-raid {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e4e7eb;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.registre-titre {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.registre-vide {
+  margin: 0;
+  color: #616e7c;
+}
+
+.liste-raid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.element-raid {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #e4e7eb;
+  border-left: 4px solid #1f5fbf;
+  border-radius: 6px;
+  background: #fbfcfd;
+}
+
+/* Un élément clos reste affiché, en plus discret */
+.element-raid.statut-clos {
+  border-left-color: #9aa5b1;
+  color: #616e7c;
+}
+
+.element-raid-entete {
+  font-weight: 600;
+}
+
+.element-raid-source {
+  font-size: 0.9rem;
+  color: #616e7c;
+}
+
+.element-raid-historique {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  color: #616e7c;
+}
+
+.actions-element,
+.actions-raid {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.formulaire-raid {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px dashed #cbd2d9;
+  border-radius: 6px;
+}
+
+.formulaire-raid-titre {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.champ-raid {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* hidden doit gagner sur display: grid, sinon la ligne Statut resterait visible en mode ajout */
+.champ-raid[hidden] {
+  display: none;
+}
+
+.champ-raid label {
+  font-weight: 600;
+}
+
+.champ-raid input,
+.champ-raid select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.champ-raid select:disabled {
+  background: #f0f2f5;
+  color: #616e7c;
+}
+
+.erreurs-raid p {
+  margin: 0;
+  color: #c62828;
+  font-weight: 600;
+}
+
+.bouton-valider-raid {
+  background: #1f5fbf;
+  border-color: #1f5fbf;
+  color: #fff;
+}
