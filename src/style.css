@@ -1,199 +1,345 @@
-body {
-  font-family: system-ui, sans-serif;
-  margin: 0;
-  padding: 2rem;
-  color: #1f2933;
-  background: #f7f8fa;
+/* ==========================================================================
+   Jetons de design : chaque couleur, espacement, rayon et taille de texte est
+   nommé une seule fois ici, puis réutilisé avec var(--nom). Changer une valeur
+   ici la change partout dans la page.
+   Contrastes vérifiés (norme WCAG AA : 4,5:1 pour le texte, 3:1 pour les bords
+   des champs) ; le plus faible est le texte vert sur fond vert, à 4,7:1.
+   ========================================================================== */
+:root {
+  /* Couleurs de base */
+  --couleur-texte: #1f2933;
+  --couleur-texte-discret: #52606d;
+  --couleur-fond: #f5f7fa;
+  --couleur-surface: #fff;
+  --couleur-surface-douce: #f8f9fb;
+  --couleur-desactive: #eef1f4;
+  --couleur-bordure: #e4e7eb;
+  --couleur-bordure-champ: #8796a5; /* bord des champs : 3:1 sur blanc */
+  --couleur-neutre: #9aa5b1; /* repère des éléments RAID clos */
+
+  /* Couleurs d'action */
+  --couleur-primaire: #1f5fbf;
+  --couleur-primaire-fonce: #184d9c;
+  --couleur-danger: #b42318;
+  --couleur-danger-fond: #fdecea;
+  --couleur-focus: #1f5fbf;
+
+  /* Météo : couleur du texte et fond teinté de l'étiquette */
+  --meteo-vert: #1e7b34;
+  --meteo-vert-fond: #e6f4ea;
+  --meteo-orange: #9a4f00;
+  --meteo-orange-fond: #fff1e0;
+  --meteo-rouge: #b42318;
+  --meteo-rouge-fond: #fdecea;
+
+  /* Avertissement (projets illisibles écartés) */
+  --avertissement-fond: #fff4e5;
+  --avertissement-bordure: #f0b46a;
+
+  /* Échelle d'espacements : on n'utilise que ces valeurs */
+  --espace-1: 0.25rem;
+  --espace-2: 0.5rem;
+  --espace-3: 0.75rem;
+  --espace-4: 1rem;
+  --espace-6: 1.5rem;
+  --espace-8: 2rem;
+
+  /* Rayons des coins : petit pour les champs et boutons, moyen pour les cartes */
+  --rayon-petit: 4px;
+  --rayon: 6px;
+
+  /* Tailles de texte */
+  --texte-petit: 0.875rem;
+  --texte-normal: 1rem;
+  --texte-grand: 1.125rem;
+  --texte-titre: 1.75rem;
 }
 
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+/* hidden doit toujours gagner sur display: grid ou flex, sinon un bouton
+   « Annuler » ou la ligne Statut resteraient visibles en mode ajout */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+  font-size: var(--texte-normal);
+  line-height: 1.5;
+  margin: 0;
+  padding: var(--espace-4);
+  color: var(--couleur-texte);
+  background: var(--couleur-fond);
+}
+
+/* Le contenu ne s'étire pas sur toute la largeur d'un grand écran */
+main {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+/* Contour visible pour qui navigue au clavier (touche Tab) ;
+   :focus-visible ne l'affiche pas lors d'un clic à la souris */
+:focus-visible {
+  outline: 3px solid var(--couleur-focus);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   En-tête : titre et version
+   ========================================================================== */
 h1 {
-  margin: 0 0 0.25rem;
+  margin: 0;
+  font-size: var(--texte-titre);
+  line-height: 1.2;
 }
 
 .version {
   margin: 0;
-  color: #616e7c;
+  padding-bottom: var(--espace-4);
+  border-bottom: 1px solid var(--couleur-bordure);
+  font-size: var(--texte-petit);
+  color: var(--couleur-texte-discret);
 }
 
-/* Portefeuille */
+/* ==========================================================================
+   Champs et listes déroulantes (formulaires et filtres, partout dans la page)
+   ========================================================================== */
+.champ,
+.champ-raid,
+.filtre,
+.filtre-raid {
+  display: grid;
+  gap: var(--espace-1);
+}
+
+.champ label,
+.champ-raid label,
+.filtre label,
+.filtre-raid label {
+  font-size: var(--texte-petit);
+  font-weight: 600;
+}
+
+input,
+select {
+  font: inherit;
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--couleur-bordure-champ);
+  border-radius: var(--rayon-petit);
+  background: var(--couleur-surface);
+  color: inherit;
+}
+
+input:focus-visible,
+select:focus-visible {
+  border-color: var(--couleur-focus);
+}
+
+input:disabled,
+select:disabled {
+  background: var(--couleur-desactive);
+  color: var(--couleur-texte-discret);
+  cursor: not-allowed;
+}
+
+.mention {
+  margin: 0;
+  font-size: var(--texte-petit);
+  color: var(--couleur-texte-discret);
+}
+
+.erreurs p,
+.erreurs-raid p {
+  margin: 0;
+  color: var(--couleur-danger);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Boutons : trois niveaux
+   - secondaire (par défaut) : blanc bordé
+   - principal (valider) : plein, bleu
+   - danger (supprimer) : rouge, se remplit au survol
+   ========================================================================== */
+button {
+  font: inherit;
+  font-size: var(--texte-petit);
+  font-weight: 600;
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--couleur-bordure-champ);
+  border-radius: var(--rayon-petit);
+  background: var(--couleur-surface);
+  color: var(--couleur-texte);
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--couleur-desactive);
+}
+
+.bouton-valider,
+.bouton-valider-raid {
+  background: var(--couleur-primaire);
+  border-color: var(--couleur-primaire);
+  color: var(--couleur-surface);
+}
+
+.bouton-valider:hover,
+.bouton-valider-raid:hover {
+  background: var(--couleur-primaire-fonce);
+  border-color: var(--couleur-primaire-fonce);
+}
+
+.bouton-supprimer {
+  color: var(--couleur-danger);
+  border-color: var(--couleur-danger);
+}
+
+.bouton-supprimer:hover {
+  background: var(--couleur-danger);
+  color: var(--couleur-surface);
+}
+
+/* Les boutons passent à la ligne sur un petit écran */
+.actions,
+.actions-projet,
+.actions-element,
+.actions-raid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.actions-projet,
+.actions-element {
+  margin-top: var(--espace-2);
+}
+
+/* ==========================================================================
+   Formulaire d'ajout et de modification d'un projet
+   ========================================================================== */
+.formulaire-projet {
+  max-width: 40rem;
+  margin: var(--espace-6) 0 0;
+  padding: var(--espace-4);
+  display: grid;
+  gap: var(--espace-3);
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+}
+
+.formulaire-titre {
+  margin: 0;
+  font-size: var(--texte-grand);
+}
+
+/* ==========================================================================
+   Barre de tri et de filtres : en ligne, passe à la ligne sur un petit écran
+   ========================================================================== */
+.barre-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3) var(--espace-6);
+  margin: var(--espace-6) 0 0;
+}
+
+/* ==========================================================================
+   Portefeuille : une colonne, deux à partir de 1024 px (voir plus bas)
+   ========================================================================== */
 .portefeuille {
   list-style: none;
   padding: 0;
-  margin: 1.5rem 0 0;
+  margin: var(--espace-6) 0 0;
   display: grid;
-  gap: 0.75rem;
+  gap: var(--espace-3);
+  align-items: start; /* une carte courte ne s'étire pas à la hauteur de sa voisine */
 }
 
 .projet {
-  background: #fff;
-  border: 1px solid #e4e7eb;
-  border-radius: 8px;
-  padding: 1rem;
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  padding: var(--espace-4);
 }
 
 .projet-titre {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
+  margin: 0 0 var(--espace-2);
+  font-size: var(--texte-grand);
+  line-height: 1.3;
 }
 
 .projet p {
-  margin: 0.15rem 0;
+  margin: 0;
 }
 
-/* Météo : pastille de couleur + texte (lisible aussi sans distinguer les couleurs) */
-.meteo {
+.projet-pm,
+.projet-debut,
+.projet-fin {
+  font-size: var(--texte-petit);
+  color: var(--couleur-texte-discret);
+}
+
+/* Météo : étiquette avec pastille et texte (lisible aussi sans distinguer les couleurs) */
+.projet .meteo {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--espace-2);
+  margin-top: var(--espace-2);
+  padding: var(--espace-1) var(--espace-2);
+  border-radius: var(--rayon-petit);
+  font-size: var(--texte-petit);
   font-weight: 600;
 }
 
 .meteo::before {
   content: '';
-  width: 0.75rem;
-  height: 0.75rem;
+  width: var(--espace-3);
+  height: var(--espace-3);
   border-radius: 50%;
   background: currentColor;
 }
 
-.meteo-vert { color: #1e7b34; }
-.meteo-orange { color: #b35c00; }
-.meteo-rouge { color: #c62828; }
+.meteo-vert { color: var(--meteo-vert); background: var(--meteo-vert-fond); }
+.meteo-orange { color: var(--meteo-orange); background: var(--meteo-orange-fond); }
+.meteo-rouge { color: var(--meteo-rouge); background: var(--meteo-rouge-fond); }
 
 .etat-vide {
-  margin: 1.5rem 0 0;
-  color: #616e7c;
+  margin: var(--espace-6) 0 0;
+  color: var(--couleur-texte-discret);
 }
 
 .avertissement {
-  margin: 1.5rem 0 0;
-  padding: 0.5rem 0.75rem;
-  background: #fff4e5;
-  border: 1px solid #f0b46a;
-  border-radius: 6px;
+  margin: var(--espace-6) 0 0;
+  padding: var(--espace-2) var(--espace-3);
+  background: var(--avertissement-fond);
+  border: 1px solid var(--avertissement-bordure);
+  border-radius: var(--rayon);
 }
 
-/* Barre de tri et de filtres : en ligne, et passe à la ligne sur un petit écran */
-.barre-filtres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-  margin: 1.5rem 0 0;
-}
-
-.filtre {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.filtre label {
-  font-weight: 600;
-}
-
-.filtre select {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid #cbd2d9;
-  border-radius: 4px;
-  background: #fff;
-}
-
-/* Formulaire d'ajout et de modification */
-.formulaire-projet {
-  max-width: 40rem;
-  margin: 1.5rem 0 0;
-  padding: 1rem;
-  display: grid;
-  gap: 0.75rem;
-  background: #fff;
-  border: 1px solid #e4e7eb;
-  border-radius: 8px;
-}
-
-.formulaire-titre {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.mention {
-  margin: 0;
-  font-size: 0.9rem;
-  color: #616e7c;
-}
-
-.champ {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.champ label {
-  font-weight: 600;
-}
-
-.champ input,
-.champ select,
-button {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid #cbd2d9;
-  border-radius: 4px;
-  background: #fff;
-}
-
-.champ input:disabled {
-  background: #f0f2f5;
-  color: #616e7c;
-}
-
-.erreurs p {
-  margin: 0;
-  color: #c62828;
-  font-weight: 600;
-}
-
-.actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-button {
-  cursor: pointer;
-}
-
-.bouton-valider {
-  background: #1f5fbf;
-  border-color: #1f5fbf;
-  color: #fff;
-}
-
-.actions-projet {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.bouton-supprimer {
-  color: #c62828;
-  border-color: #e8a5a5;
-}
-
-/* Registre RAID : panneau ouvert sous la carte du projet */
+/* ==========================================================================
+   Registre RAID : panneau ouvert sous la carte du projet
+   ========================================================================== */
 .registre-raid {
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid #e4e7eb;
+  margin-top: var(--espace-3);
+  padding-top: var(--espace-3);
+  border-top: 1px solid var(--couleur-bordure);
   display: grid;
-  gap: 0.75rem;
+  gap: var(--espace-3);
 }
 
 .registre-titre {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--texte-normal);
 }
 
 .registre-vide {
   margin: 0;
-  color: #616e7c;
+  color: var(--couleur-texte-discret);
 }
 
 .liste-raid {
@@ -201,120 +347,84 @@ button {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--espace-2);
 }
 
 .element-raid {
-  padding: 0.6rem 0.75rem;
-  border: 1px solid #e4e7eb;
-  border-left: 4px solid #1f5fbf;
-  border-radius: 6px;
-  background: #fbfcfd;
+  padding: var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-left: 4px solid var(--couleur-primaire);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface-douce);
 }
 
-/* Un élément clos reste affiché, en plus discret */
+.element-raid p {
+  margin: 0;
+}
+
+/* Un élément clos reste affiché, en plus discret (le statut « Clos » est aussi écrit en texte) */
 .element-raid.statut-clos {
-  border-left-color: #9aa5b1;
-  color: #616e7c;
+  border-left-color: var(--couleur-neutre);
+  color: var(--couleur-texte-discret);
 }
 
 .element-raid-entete {
+  font-size: var(--texte-petit);
   font-weight: 600;
 }
 
+.element-raid-porteur,
+.element-raid-echeance,
 .element-raid-source {
-  font-size: 0.9rem;
-  color: #616e7c;
+  font-size: var(--texte-petit);
+  color: var(--couleur-texte-discret);
 }
 
 .element-raid-historique {
-  margin: 0.25rem 0 0;
-  padding-left: 1.25rem;
-  font-size: 0.9rem;
-  color: #616e7c;
-}
-
-.actions-element,
-.actions-raid {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  margin: var(--espace-1) 0 0;
+  padding-left: var(--espace-6);
+  font-size: var(--texte-petit);
+  color: var(--couleur-texte-discret);
 }
 
 .formulaire-raid {
   display: grid;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border: 1px dashed #cbd2d9;
-  border-radius: 6px;
+  gap: var(--espace-3);
+  padding: var(--espace-3);
+  background: var(--couleur-surface-douce);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
 }
 
 .formulaire-raid-titre {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--texte-normal);
 }
 
-.champ-raid {
-  display: grid;
-  gap: 0.25rem;
-}
-
-/* hidden doit gagner sur display: grid, sinon la ligne Statut resterait visible en mode ajout */
-.champ-raid[hidden] {
-  display: none;
-}
-
-.champ-raid label {
-  font-weight: 600;
-}
-
-.champ-raid input,
-.champ-raid select {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid #cbd2d9;
-  border-radius: 4px;
-  background: #fff;
-}
-
-.champ-raid select:disabled {
-  background: #f0f2f5;
-  color: #616e7c;
-}
-
-.erreurs-raid p {
-  margin: 0;
-  color: #c62828;
-  font-weight: 600;
-}
-
-.bouton-valider-raid {
-  background: #1f5fbf;
-  border-color: #1f5fbf;
-  color: #fff;
-}
-
-/* Filtres du registre RAID : en ligne, et passe à la ligne sur un petit écran */
+/* Filtres du registre RAID : en ligne, passent à la ligne sur un petit écran */
 .filtres-raid {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.5rem 1rem;
+  gap: var(--espace-2) var(--espace-4);
 }
 
-.filtre-raid {
-  display: grid;
-  gap: 0.25rem;
+/* ==========================================================================
+   Écrans plus larges (on part du mobile, puis on élargit)
+   ========================================================================== */
+@media (min-width: 768px) {
+  body {
+    padding: var(--espace-8);
+  }
 }
 
-.filtre-raid label {
-  font-weight: 600;
-}
+@media (min-width: 1024px) {
+  .portefeuille {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.filtre-raid select {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid #cbd2d9;
-  border-radius: 4px;
-  background: #fff;
+  /* La carte dont le registre RAID est ouvert prend toute la largeur */
+  .projet:has(.registre-raid) {
+    grid-column: 1 / -1;
+  }
 }
