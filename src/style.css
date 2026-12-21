@@ -293,3 +293,28 @@ button {
   border-color: #1f5fbf;
   color: #fff;
 }
+
+/* Filtres du registre RAID : en ligne, et passe à la ligne sur un petit écran */
+.filtres-raid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+}
+
+.filtre-raid {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.filtre-raid label {
+  font-weight: 600;
+}
+
+.filtre-raid select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+  background: #fff;
+}

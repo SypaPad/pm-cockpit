@@ -696,3 +696,122 @@ describe('registre RAID', () => {
     expect(champRaid('intitule').value).toBe('Valider le budget');
   });
 });
+
+describe('filtres du registre RAID', () => {
+  const CLE_RAID = 'pm-cockpit.raid';
+  const intranet = { titre: 'Refonte intranet', pm: 'Bruno Petit', debut: '2026-10-15' };
+
+  const champRaid = (nom) => document.getElementById(`raid-${nom}`);
+  const filtre = (nom) => document.getElementById(`raid-filtre-${nom}`);
+  const idsAffiches = () => [...document.querySelectorAll('.element-raid-entete')].map((e) => e.textContent.split(' · ')[0]);
+  const valeursDesFiltres = () => ['type', 'porteur', 'statut'].map((nom) => filtre(nom).value);
+
+  function ouvrirLeRegistre(titre) {
+    document.querySelector(`.bouton-registre[aria-label="Registre RAID ${titre}"]`).click();
+  }
+
+  function validerElement(valeurs) {
+    for (const [nom, valeur] of Object.entries(valeurs)) champRaid(nom).value = valeur;
+    document.querySelector('.bouton-valider-raid').click();
+  }
+
+  function choisir(nom, valeur) {
+    filtre(nom).value = valeur;
+    filtre(nom).dispatchEvent(new Event('change'));
+  }
+
+  // Un projet dont le registre contient ACT-1 (S. Roux), ACT-2 (Alice Martin) et RSK-1 (S. Roux).
+  function ouvrirAvecUnRegistre() {
+    ouvrirLaPage();
+    ajouter(crm);
+    ouvrirLeRegistre('Migration CRM');
+    validerElement({ type: 'action', intitule: 'Relancer le fournisseur', porteur: 'S. Roux' });
+    validerElement({ type: 'action', intitule: 'Valider le budget', porteur: 'Alice Martin' });
+    validerElement({ type: 'risque', intitule: 'Retard de livraison', porteur: 'S. Roux' });
+  }
+
+  test('les actions ouvertes de S. Roux', () => {
+    ouvrirAvecUnRegistre();
+    document.querySelector('.bouton-clore[aria-label="Clore ACT-2"]').click();
+
+    choisir('type', 'action');
+    choisir('porteur', 'S. Roux');
+    choisir('statut', 'ouvert');
+
+    expect(idsAffiches()).toEqual(['ACT-1']);
+  });
+
+  test('un élément ajouté pendant un filtre n’apparaît que s’il correspond, mais il est bien enregistré', () => {
+    ouvrirAvecUnRegistre();
+    choisir('type', 'risque');
+
+    validerElement({ type: 'action', intitule: 'Hors filtre' });
+    validerElement({ type: 'risque', intitule: 'Dans le filtre' });
+
+    expect(idsAffiches()).toEqual(['RSK-1', 'RSK-2']);
+    expect(Object.values(JSON.parse(localStorage.getItem(CLE_RAID)))[0].map((e) => e.id)).toEqual([
+      'ACT-1',
+      'ACT-2',
+      'RSK-1',
+      'ACT-3',
+      'RSK-2',
+    ]);
+  });
+
+  test('un élément modifié qui ne correspond plus au filtre disparaît de l’affichage', () => {
+    ouvrirAvecUnRegistre();
+    choisir('statut', 'ouvert');
+
+    document.querySelector('.bouton-clore[aria-label="Clore RSK-1"]').click();
+
+    expect(idsAffiches()).toEqual(['ACT-1', 'ACT-2']);
+  });
+
+  test('porteur modifié : si le porteur filtré n’existe plus, le filtre revient à « Tous »', () => {
+    ouvrirAvecUnRegistre();
+    choisir('porteur', 'Alice Martin');
+
+    document.querySelector('.bouton-modifier-element[aria-label="Modifier ACT-2"]').click();
+    validerElement({ porteur: 'Bruno Petit' });
+
+    expect(filtre('porteur').value).toBe('');
+    // La liste montre bien « Tous », et pas une case vide (aucune option choisie).
+    expect(filtre('porteur').selectedOptions[0]?.textContent).toBe('Tous');
+    expect(idsAffiches()).toEqual(['ACT-1', 'ACT-2', 'RSK-1']);
+  });
+
+  test('filtrer ne change ni l’ordre ni le contenu enregistrés', () => {
+    ouvrirAvecUnRegistre();
+    const avant = localStorage.getItem(CLE_RAID);
+
+    choisir('type', 'risque');
+    choisir('porteur', 'S. Roux');
+    document.querySelector('.bouton-reinitialiser-raid').click();
+
+    expect(localStorage.getItem(CLE_RAID)).toBe(avant);
+  });
+
+  test('les filtres sont propres à chaque projet : le registre d’un autre projet s’ouvre sur « Tous »', () => {
+    ouvrirAvecUnRegistre();
+    ajouter(intranet);
+    choisir('type', 'action');
+    choisir('statut', 'clos');
+
+    ouvrirLeRegistre('Refonte intranet');
+
+    expect(valeursDesFiltres()).toEqual(['', '', '']);
+    expect(document.querySelector('.registre-vide').textContent).toBe('Aucun élément dans le registre');
+  });
+
+  test('au rechargement, les filtres reviennent à « Tous »', () => {
+    ouvrirAvecUnRegistre();
+    choisir('type', 'risque');
+    choisir('porteur', 'S. Roux');
+
+    ouvrirLaPage();
+    ouvrirLeRegistre('Migration CRM');
+
+    expect(valeursDesFiltres()).toEqual(['', '', '']);
+    expect(idsAffiches()).toEqual(['ACT-1', 'ACT-2', 'RSK-1']);
+  });
+});
