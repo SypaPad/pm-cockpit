@@ -145,3 +145,32 @@ describe('bouton « Supprimer »', () => {
     expect(recus).toEqual([projetA]);
   });
 });
+
+describe('bouton « Registre RAID »', () => {
+  test('chaque carte a un bouton qui transmet son propre projet', () => {
+    const recus = [];
+    afficherPortefeuille(zone, [projetA, projetB], { onRegistre: (projet) => recus.push(projet) });
+
+    const boutons = zone.querySelectorAll('.bouton-registre');
+    boutons[1].click();
+
+    expect(boutons).toHaveLength(2);
+    expect(boutons[1].textContent).toBe('Registre RAID');
+    expect(boutons[1].getAttribute('aria-label')).toBe('Registre RAID Refonte intranet');
+    expect(boutons[1].getAttribute('aria-expanded')).toBe('false');
+    expect(recus).toEqual([projetB]);
+  });
+
+  test('le panneau ouvert est placé sous la carte de son projet, et seulement celle-là', () => {
+    const panneau = document.createElement('section');
+    panneau.className = 'registre-raid';
+
+    afficherPortefeuille(zone, [projetA, projetB], { onRegistre: () => {}, panneau: { idProjet: 'b', element: panneau } });
+    const [carteA, carteB] = zone.querySelectorAll('.projet');
+
+    expect(carteB.lastElementChild).toBe(panneau);
+    expect(carteA.querySelector('.registre-raid')).toBeNull();
+    expect(carteB.querySelector('.bouton-registre').getAttribute('aria-expanded')).toBe('true');
+    expect(carteA.querySelector('.bouton-registre').getAttribute('aria-expanded')).toBe('false');
+  });
+});
