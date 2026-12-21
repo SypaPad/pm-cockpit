@@ -73,6 +73,31 @@ h1 {
   border-radius: 6px;
 }
 
+/* Barre de tri et de filtres : en ligne, et passe à la ligne sur un petit écran */
+.barre-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin: 1.5rem 0 0;
+}
+
+.filtre {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.filtre label {
+  font-weight: 600;
+}
+
+.filtre select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+  background: #fff;
+}
+
 /* Formulaire d'ajout et de modification */
 .formulaire-projet {
   max-width: 40rem;

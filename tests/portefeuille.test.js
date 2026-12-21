@@ -24,6 +24,12 @@ describe('état vide', () => {
     expect(texte('.etat-vide')).toBe('Pas de projet dans le portefeuille actuellement');
     expect(zone.querySelector('ul')).toBeNull();
   });
+
+  test('le message de liste vide peut être remplacé (cas des filtres qui masquent tout)', () => {
+    afficherPortefeuille(zone, [], { messageVide: 'Aucun projet ne correspond aux filtres' });
+
+    expect(texte('.etat-vide')).toBe('Aucun projet ne correspond aux filtres');
+  });
 });
 
 describe('liste des projets', () => {

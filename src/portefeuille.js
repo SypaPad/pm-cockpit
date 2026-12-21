@@ -4,19 +4,26 @@
 import { formaterDate, LIBELLES_METEO } from './projets.js';
 
 export const MESSAGE_VIDE = 'Pas de projet dans le portefeuille actuellement';
+export const MESSAGE_AUCUN_RESULTAT = 'Aucun projet ne correspond aux filtres';
 
 // Remplace le contenu du conteneur par la liste (ou le message d'état vide).
 // Options :
 // - ecartes : nombre de projets illisibles écartés au chargement (voir stockage.js) ;
+// - messageVide : texte affiché si la liste est vide (par défaut MESSAGE_VIDE ;
+//   l'application passe MESSAGE_AUCUN_RESULTAT quand ce sont les filtres qui ont tout masqué) ;
 // - onModifier(projet), onSupprimer(projet) : « rappels » appelés au clic sur les boutons de la carte.
 //   L'affichage ne décide rien : il prévient l'application, qui sait quoi faire.
-export function afficherPortefeuille(conteneur, projets, { ecartes = 0, onModifier, onSupprimer } = {}) {
+export function afficherPortefeuille(
+  conteneur,
+  projets,
+  { ecartes = 0, messageVide = MESSAGE_VIDE, onModifier, onSupprimer } = {},
+) {
   const elements = [];
 
   if (ecartes > 0) elements.push(avertissementEcartes(ecartes));
 
   if (projets.length === 0) {
-    elements.push(element('p', 'etat-vide', MESSAGE_VIDE));
+    elements.push(element('p', 'etat-vide', messageVide));
   } else {
     const liste = element('ul', 'portefeuille');
     liste.append(...projets.map((projet) => carteProjet(projet, { onModifier, onSupprimer })));

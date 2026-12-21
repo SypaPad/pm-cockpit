@@ -221,7 +221,8 @@ describe('modification', () => {
     remplir({ meteo: 'orange' });
     boutonValider().click();
 
-    expect(titresAffiches()).toEqual(['Migration CRM', 'Refonte intranet']);
+    // À l'écran, le tri par météo fait remonter le projet orange ; le stockage garde l'ordre d'ajout.
+    expect(titresAffiches()).toEqual(['Refonte intranet', 'Migration CRM']);
     expect(stockes().map((p) => p.meteo)).toEqual(['vert', 'orange']);
   });
 });
@@ -356,5 +357,127 @@ describe('rechargement et stockage', () => {
 
     expect(document.querySelector('.avertissement')).toBeNull();
     expect(stockes().map((p) => p.titre)).toEqual(['Audit']);
+  });
+});
+
+describe('tri et filtres', () => {
+  const portefeuille = [
+    { titre: 'Migration CRM', pm: 'Alice Martin', debut: '2026-12-01', fin: '2027-03-31', meteo: 'vert' },
+    { titre: 'Refonte intranet', pm: 'Bruno Petit', debut: '2026-10-15', fin: '', meteo: 'rouge' },
+    { titre: 'Audit sécurité', pm: 'Alice Martin', debut: '2026-09-01', fin: '2027-01-15', meteo: 'orange' },
+    { titre: 'Nouveau site', pm: 'Bruno Petit', debut: '2026-11-01', fin: '2027-02-28', meteo: 'rouge' },
+  ];
+
+  const filtre = (nom) => document.getElementById(`filtre-${nom}`);
+  const etatVide = () => document.querySelector('.etat-vide')?.textContent;
+
+  function choisir(nom, valeur) {
+    filtre(nom).value = valeur;
+    filtre(nom).dispatchEvent(new Event('change'));
+  }
+
+  function ouvrirAvecLePortefeuille() {
+    ouvrirLaPage();
+    for (const projet of portefeuille) ajouter(projet);
+  }
+
+  test('à l’ouverture, la liste est triée par météo : rouge, orange, vert', () => {
+    ouvrirAvecLePortefeuille();
+
+    ouvrirLaPage(); // la liste vient du stockage, pas de l'ordre de saisie
+
+    expect(titresAffiches()).toEqual(['Refonte intranet', 'Nouveau site', 'Audit sécurité', 'Migration CRM']);
+  });
+
+  test('tri par date de fin : la plus proche d’abord, sans date de fin en bas', () => {
+    ouvrirAvecLePortefeuille();
+
+    choisir('tri', 'fin');
+
+    expect(titresAffiches()).toEqual(['Audit sécurité', 'Nouveau site', 'Migration CRM', 'Refonte intranet']);
+  });
+
+  test('le filtre PM propose les PM présents, sans doublon', () => {
+    ouvrirAvecLePortefeuille();
+
+    expect([...filtre('pm').options].map((o) => o.textContent)).toEqual(['Tous', 'Alice Martin', 'Bruno Petit']);
+  });
+
+  test('filtre par météo, puis par PM, puis les deux cumulés', () => {
+    ouvrirAvecLePortefeuille();
+
+    choisir('meteo', 'rouge');
+    expect(titresAffiches()).toEqual(['Refonte intranet', 'Nouveau site']);
+
+    choisir('meteo', '');
+    choisir('pm', 'Alice Martin');
+    expect(titresAffiches()).toEqual(['Audit sécurité', 'Migration CRM']);
+
+    choisir('meteo', 'vert');
+    expect(titresAffiches()).toEqual(['Migration CRM']);
+  });
+
+  test('aucun projet ne correspond : message dédié, distinct du portefeuille vide', () => {
+    ouvrirAvecLePortefeuille();
+
+    choisir('meteo', 'vert');
+    choisir('pm', 'Bruno Petit');
+
+    expect(titresAffiches()).toEqual([]);
+    expect(etatVide()).toBe('Aucun projet ne correspond aux filtres');
+  });
+
+  test('portefeuille vide : le message habituel, même avec un filtre choisi', () => {
+    ouvrirLaPage();
+
+    choisir('meteo', 'rouge');
+
+    expect(etatVide()).toBe('Pas de projet dans le portefeuille actuellement');
+  });
+
+  test('un projet ajouté pendant un filtre n’apparaît que s’il correspond', () => {
+    ouvrirAvecLePortefeuille();
+    choisir('meteo', 'rouge');
+
+    ajouter({ titre: 'Projet vert', pm: 'Chloé Durand', debut: '2026-12-19', meteo: 'vert' });
+    ajouter({ titre: 'Projet rouge', pm: 'Chloé Durand', debut: '2026-12-19', meteo: 'rouge' });
+
+    expect(titresAffiches()).toEqual(['Refonte intranet', 'Nouveau site', 'Projet rouge']);
+    expect([...filtre('pm').options].map((o) => o.textContent)).toContain('Chloé Durand');
+  });
+
+  test('le dernier projet du PM filtré est supprimé : le filtre revient à « Tous »', () => {
+    ouvrirAvecLePortefeuille();
+    ajouter({ titre: 'Seul projet de Chloé', pm: 'Chloé Durand', debut: '2026-12-19' });
+    choisir('pm', 'Chloé Durand');
+    repondreALaConfirmation(true);
+
+    cliquerSupprimer('Seul projet de Chloé');
+
+    expect(filtre('pm').value).toBe('');
+    expect(titresAffiches()).toHaveLength(4);
+  });
+
+  test('trier et filtrer ne changent pas l’ordre enregistré', () => {
+    ouvrirAvecLePortefeuille();
+    const avant = stockes();
+
+    choisir('tri', 'fin');
+    choisir('meteo', 'rouge');
+
+    expect(stockes()).toEqual(avant);
+    expect(avant.map((p) => p.titre)).toEqual(portefeuille.map((p) => p.titre));
+  });
+
+  test('au rechargement, tri et filtres reviennent au réglage par défaut', () => {
+    ouvrirAvecLePortefeuille();
+    choisir('tri', 'fin');
+    choisir('meteo', 'rouge');
+    choisir('pm', 'Bruno Petit');
+
+    ouvrirLaPage();
+
+    expect([filtre('tri').value, filtre('meteo').value, filtre('pm').value]).toEqual(['meteo', '', '']);
+    expect(titresAffiches()).toHaveLength(4);
   });
 });
