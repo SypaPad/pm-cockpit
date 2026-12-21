@@ -279,3 +279,160 @@ describe('modification', () => {
     expect(champ('intitule').value).toBe('');
   });
 });
+
+describe('filtres du registre', () => {
+  // Fabrique un élément complet à partir de ce qui compte pour les filtres.
+  function un(id, type, porteur, statut) {
+    return { id, type, intitule: `Intitulé ${id}`, porteur, echeance: null, statut, source: 'saisie manuelle', historique: [] };
+  }
+  const registre = [
+    un('ACT-1', 'action', 'S. Roux', 'ouvert'),
+    un('ACT-2', 'action', 'Alice Martin', 'ouvert'),
+    un('RSK-1', 'risque', 'S. Roux', 'en-cours'),
+    un('ACT-3', 'action', 'S. Roux', 'clos'),
+    un('PB-1', 'probleme', '', 'ouvert'),
+  ];
+
+  const filtre = (nom) => document.getElementById(`raid-filtre-${nom}`);
+  const idsAffiches = () => elementsAffiches().map((carte) => carte.querySelector('.element-raid-entete').textContent.split(' · ')[0]);
+  const boutonReinitialiser = () => document.querySelector('.bouton-reinitialiser-raid');
+
+  function choisir(nom, valeur) {
+    filtre(nom).value = valeur;
+    filtre(nom).dispatchEvent(new Event('change'));
+  }
+
+  test('trois filtres, chacun avec son étiquette, tous sur « Tous » au départ', () => {
+    panneau.ouvrir(registre);
+    const etiquettes = [...document.querySelectorAll('.filtre-raid label')].map((l) => [l.htmlFor, l.textContent]);
+
+    expect(etiquettes).toEqual([
+      ['raid-filtre-type', 'Type'],
+      ['raid-filtre-porteur', 'Porteur'],
+      ['raid-filtre-statut', 'Statut'],
+    ]);
+    expect([filtre('type').value, filtre('porteur').value, filtre('statut').value]).toEqual(['', '', '']);
+    expect(idsAffiches()).toEqual(['ACT-1', 'ACT-2', 'RSK-1', 'ACT-3', 'PB-1']);
+  });
+
+  test('filtre par type : Tous, Action, Risque, Problème, Décision', () => {
+    panneau.ouvrir(registre);
+    expect(textes('#raid-filtre-type option')).toEqual(['Tous', 'Action', 'Risque', 'Problème', 'Décision']);
+
+    choisir('type', 'risque');
+
+    expect(idsAffiches()).toEqual(['RSK-1']);
+  });
+
+  test('filtre par porteur : Tous puis les porteurs présents, sans doublon, par ordre alphabétique', () => {
+    panneau.ouvrir(registre);
+    expect(textes('#raid-filtre-porteur option')).toEqual(['Tous', 'Alice Martin', 'S. Roux']);
+
+    choisir('porteur', 'S. Roux');
+
+    expect(idsAffiches()).toEqual(['ACT-1', 'RSK-1', 'ACT-3']);
+  });
+
+  test('filtre par statut : Tous, Ouvert, En cours, Clos', () => {
+    panneau.ouvrir(registre);
+    expect(textes('#raid-filtre-statut option')).toEqual(['Tous', 'Ouvert', 'En cours', 'Clos']);
+
+    choisir('statut', 'ouvert');
+
+    expect(idsAffiches()).toEqual(['ACT-1', 'ACT-2', 'PB-1']);
+  });
+
+  test('les filtres se combinent : les actions ouvertes de S. Roux', () => {
+    panneau.ouvrir(registre);
+
+    choisir('type', 'action');
+    choisir('statut', 'ouvert');
+    expect(idsAffiches()).toEqual(['ACT-1', 'ACT-2']);
+
+    choisir('porteur', 'S. Roux');
+    expect(idsAffiches()).toEqual(['ACT-1']);
+  });
+
+  test('aucun élément ne correspond : un message distinct de celui du registre vide', () => {
+    panneau.ouvrir(registre);
+
+    choisir('type', 'decision');
+
+    expect(elementsAffiches()).toEqual([]);
+    expect(texte('.registre-vide')).toBe('Aucun élément ne correspond aux filtres');
+  });
+
+  test('registre vide : le message habituel, même avec un filtre choisi', () => {
+    panneau.ouvrir([]);
+
+    choisir('type', 'action');
+
+    expect(texte('.registre-vide')).toBe('Aucun élément dans le registre');
+  });
+
+  test('« Réinitialiser les filtres » remet les trois filtres à « Tous »', () => {
+    panneau.ouvrir(registre);
+    choisir('type', 'action');
+    choisir('porteur', 'S. Roux');
+    choisir('statut', 'clos');
+
+    boutonReinitialiser().click();
+
+    expect(boutonReinitialiser().textContent).toBe('Réinitialiser les filtres');
+    expect([filtre('type').value, filtre('porteur').value, filtre('statut').value]).toEqual(['', '', '']);
+    expect(idsAffiches()).toHaveLength(5);
+  });
+
+  test('le porteur choisi n’existe plus (porteur modifié) : le filtre revient à « Tous »', () => {
+    panneau.ouvrir(registre);
+    choisir('porteur', 'Alice Martin');
+
+    panneau.afficherElements(registre.map((el) => (el.id === 'ACT-2' ? { ...el, porteur: 'Bruno Petit' } : el)));
+
+    expect(filtre('porteur').value).toBe('');
+    // La liste montre bien « Tous », et pas une case vide (aucune option choisie).
+    expect(filtre('porteur').selectedOptions[0]?.textContent).toBe('Tous');
+    expect(textes('#raid-filtre-porteur option')).toEqual(['Tous', 'Bruno Petit', 'S. Roux']);
+    expect(idsAffiches()).toHaveLength(5);
+  });
+
+  test('le porteur choisi existe toujours : le filtre est gardé après une mise à jour de la liste', () => {
+    panneau.ouvrir(registre);
+    choisir('porteur', 'S. Roux');
+
+    panneau.afficherElements([...registre, un('DEC-1', 'decision', 'Bruno Petit', 'ouvert')]);
+
+    expect(filtre('porteur').value).toBe('S. Roux');
+    expect(textes('#raid-filtre-porteur option')).toEqual(['Tous', 'Alice Martin', 'Bruno Petit', 'S. Roux']);
+  });
+
+  test('un élément ajouté pendant un filtre n’apparaît que s’il correspond', () => {
+    panneau.ouvrir(registre);
+    choisir('type', 'risque');
+
+    panneau.afficherElements([...registre, un('ACT-4', 'action', '', 'ouvert'), un('RSK-2', 'risque', '', 'ouvert')]);
+
+    expect(idsAffiches()).toEqual(['RSK-1', 'RSK-2']);
+  });
+
+  test('changer un filtre ne touche pas à la saisie en cours ni n’appelle l’application', () => {
+    panneau.ouvrir(registre);
+    remplir({ intitule: 'En cours de saisie' });
+
+    choisir('statut', 'clos');
+
+    expect(champ('intitule').value).toBe('En cours de saisie');
+    expect(onValider).not.toHaveBeenCalled();
+  });
+
+  test('rouvrir le panneau (pour un autre projet) remet les filtres à « Tous »', () => {
+    panneau.ouvrir(registre);
+    choisir('type', 'action');
+    choisir('porteur', 'S. Roux');
+
+    panneau.ouvrir([un('ACT-1', 'action', 'Bruno Petit', 'ouvert')]);
+
+    expect([filtre('type').value, filtre('porteur').value, filtre('statut').value]).toEqual(['', '', '']);
+    expect(idsAffiches()).toEqual(['ACT-1']);
+  });
+});

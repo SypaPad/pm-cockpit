@@ -2,6 +2,8 @@ import { beforeEach, describe, test, expect } from 'vitest';
 import {
   ajouterElement,
   clore,
+  filtrerElements,
+  listePorteurs,
   modifierElement,
   prochainId,
   registreDuProjet,
@@ -302,5 +304,74 @@ describe('registres de tous les projets', () => {
 
     expect(Object.keys(nouveau)).toEqual(['p2']);
     expect(Object.keys(registres)).toEqual(['p1', 'p2']);
+  });
+});
+
+describe('filtrerElements', () => {
+  // Registre d'exemple, dans l'ordre d'ajout.
+  const registre = [
+    { id: 'ACT-1', type: 'action', porteur: 'S. Roux', statut: 'ouvert' },
+    { id: 'ACT-2', type: 'action', porteur: 'Alice Martin', statut: 'ouvert' },
+    { id: 'RSK-1', type: 'risque', porteur: 'S. Roux', statut: 'en-cours' },
+    { id: 'ACT-3', type: 'action', porteur: 'S. Roux', statut: 'clos' },
+    { id: 'PB-1', type: 'probleme', porteur: '', statut: 'ouvert' },
+    { id: 'DEC-1', type: 'decision', porteur: 'Alice Martin', statut: 'clos' },
+  ];
+  const ids = (elements) => elements.map((element) => element.id);
+
+  test('sans filtre (« Tous » partout), tous les éléments sont gardés, dans l’ordre', () => {
+    expect(ids(filtrerElements(registre))).toEqual(['ACT-1', 'ACT-2', 'RSK-1', 'ACT-3', 'PB-1', 'DEC-1']);
+    expect(ids(filtrerElements(registre, { type: '', porteur: '', statut: '' }))).toHaveLength(6);
+  });
+
+  test('filtre par type', () => {
+    expect(ids(filtrerElements(registre, { type: 'action' }))).toEqual(['ACT-1', 'ACT-2', 'ACT-3']);
+  });
+
+  test('filtre par porteur : un élément sans porteur n’apparaît pas', () => {
+    expect(ids(filtrerElements(registre, { porteur: 'S. Roux' }))).toEqual(['ACT-1', 'RSK-1', 'ACT-3']);
+  });
+
+  test('filtre par statut', () => {
+    expect(ids(filtrerElements(registre, { statut: 'clos' }))).toEqual(['ACT-3', 'DEC-1']);
+  });
+
+  test('deux filtres se combinent : les actions ouvertes', () => {
+    expect(ids(filtrerElements(registre, { type: 'action', statut: 'ouvert' }))).toEqual(['ACT-1', 'ACT-2']);
+  });
+
+  test('trois filtres se combinent : les actions ouvertes de S. Roux', () => {
+    expect(ids(filtrerElements(registre, { type: 'action', porteur: 'S. Roux', statut: 'ouvert' }))).toEqual(['ACT-1']);
+  });
+
+  test('aucun élément ne correspond : liste vide', () => {
+    expect(filtrerElements(registre, { type: 'decision', statut: 'ouvert' })).toEqual([]);
+  });
+
+  test('le registre de départ n’est pas modifié', () => {
+    const copie = structuredClone(registre);
+
+    filtrerElements(registre, { type: 'risque' });
+
+    expect(registre).toEqual(copie);
+  });
+});
+
+describe('listePorteurs', () => {
+  test('les porteurs présents, sans doublon ni porteur vide, par ordre alphabétique', () => {
+    const registre = [
+      { porteur: 'S. Roux' },
+      { porteur: 'Élodie Blanc' },
+      { porteur: '' },
+      { porteur: 'Alice Martin' },
+      { porteur: 'S. Roux' },
+      { porteur: 'Eric Petit' },
+    ];
+
+    expect(listePorteurs(registre)).toEqual(['Alice Martin', 'Élodie Blanc', 'Eric Petit', 'S. Roux']);
+  });
+
+  test('registre vide : aucun porteur', () => {
+    expect(listePorteurs([])).toEqual([]);
   });
 });

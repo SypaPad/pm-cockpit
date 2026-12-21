@@ -135,3 +135,19 @@ export function supprimerRegistre(registres, idProjet) {
   const { [idProjet]: _supprime, ...reste } = registres;
   return reste;
 }
+
+// Filtres de l'affichage du registre : ils ne changent que ce qu'on montre, jamais le registre enregistré.
+// Les filtres se cumulent ; une valeur vide ('') veut dire « Tous ».
+// Un élément sans porteur n'apparaît donc qu'avec le filtre porteur sur « Tous ».
+export function filtrerElements(elements, { type = '', porteur = '', statut = '' } = {}) {
+  return elements.filter(
+    (element) =>
+      (!type || element.type === type) && (!porteur || element.porteur === porteur) && (!statut || element.statut === statut),
+  );
+}
+
+// Porteurs présents, sans doublon ni porteur vide, dans l'ordre alphabétique (« É » rangé avec les « E »).
+export function listePorteurs(elements) {
+  const porteurs = elements.map((element) => element.porteur).filter(Boolean);
+  return [...new Set(porteurs)].sort((a, b) => a.localeCompare(b, 'fr'));
+}

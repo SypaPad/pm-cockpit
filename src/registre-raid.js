@@ -3,15 +3,33 @@
 // Le texte est toujours posé avec textContent, jamais innerHTML : du HTML saisi reste du texte.
 // Il n'y a volontairement pas de bouton « Supprimer » : un élément se clôt, il ne disparaît pas.
 import { formaterDate } from './projets.js';
-import { LIBELLES_STATUT, LIBELLES_TYPE, STATUTS, TYPES, texteHistorique } from './raid.js';
+import { filtrerElements, LIBELLES_STATUT, LIBELLES_TYPE, listePorteurs, STATUTS, TYPES, texteHistorique } from './raid.js';
 
 export const MESSAGE_REGISTRE_VIDE = 'Aucun élément dans le registre';
+export const MESSAGE_AUCUN_ELEMENT = 'Aucun élément ne correspond aux filtres';
 
 // onValider(donnees, idElement) : idElement = null en ajout, l'id de l'élément en modification.
 // onClore(element) : bouton « Clore » d'un élément.
 export function creerRegistreRaid({ onValider, onClore }) {
   const panneau = element('section', 'registre-raid');
   const contenu = element('div', 'registre-contenu');
+
+  // Filtres : ils ne changent que l'affichage, l'application n'en sait rien.
+  // Ils ne sont pas enregistrés : à chaque ouverture d'un registre, ils repartent de « Tous ».
+  const filtres = {
+    type: liste('filtre-type', [['', 'Tous'], ...TYPES.map((type) => [type, LIBELLES_TYPE[type]])]),
+    porteur: liste('filtre-porteur', [['', 'Tous']]),
+    statut: liste('filtre-statut', [['', 'Tous'], ...STATUTS.map((statut) => [statut, LIBELLES_STATUT[statut]])]),
+  };
+  const boutonReinitialiser = element('button', 'bouton-reinitialiser-raid', 'Réinitialiser les filtres');
+  boutonReinitialiser.type = 'button';
+  const barreFiltres = element('div', 'filtres-raid');
+  barreFiltres.append(
+    ligne(filtres.type, 'Type', 'filtre-raid'),
+    ligne(filtres.porteur, 'Porteur', 'filtre-raid'),
+    ligne(filtres.statut, 'Statut', 'filtre-raid'),
+    boutonReinitialiser,
+  );
 
   const formulaire = element('form', 'formulaire-raid');
   const entete = element('h4', 'formulaire-raid-titre');
@@ -45,9 +63,17 @@ export function creerRegistreRaid({ onValider, onClore }) {
     erreurs,
     actions,
   );
-  panneau.append(element('h3', 'registre-titre', 'Registre RAID'), contenu, formulaire);
+  panneau.append(element('h3', 'registre-titre', 'Registre RAID'), barreFiltres, contenu, formulaire);
 
   let idEnModification = null; // null = mode ajout
+  let elementsDuRegistre = []; // le registre complet, dans l'ordre enregistré ; on n'en filtre qu'une copie
+
+  // « change » se déclenche quand l'utilisateur choisit une autre option.
+  for (const select of Object.values(filtres)) select.addEventListener('change', () => afficherListe());
+  boutonReinitialiser.addEventListener('click', () => {
+    reinitialiserFiltres();
+    afficherListe();
+  });
 
   formulaire.addEventListener('submit', (evenement) => {
     evenement.preventDefault(); // sinon le navigateur rechargerait la page
@@ -102,15 +128,41 @@ export function creerRegistreRaid({ onValider, onClore }) {
     champs.intitule.focus();
   }
 
-  // Ne remplace que la liste : la saisie en cours dans le formulaire est gardée.
-  function afficherElements(elements) {
-    if (elements.length === 0) {
-      contenu.replaceChildren(element('p', 'registre-vide', MESSAGE_REGISTRE_VIDE));
+  function reinitialiserFiltres() {
+    for (const select of Object.values(filtres)) select.value = '';
+  }
+
+  // Remplace les porteurs proposés. Le choix en cours est gardé s'il existe encore, sinon retour à « Tous ».
+  function mettreAJourPorteurs() {
+    const porteurs = listePorteurs(elementsDuRegistre);
+    const choix = filtres.porteur.value;
+    filtres.porteur.replaceChildren(...[['', 'Tous'], ...porteurs.map((porteur) => [porteur, porteur])].map(option));
+    filtres.porteur.value = porteurs.includes(choix) ? choix : '';
+  }
+
+  // Affiche les éléments qui passent les filtres, ou le message qui convient.
+  function afficherListe() {
+    const visibles = filtrerElements(elementsDuRegistre, {
+      type: filtres.type.value,
+      porteur: filtres.porteur.value,
+      statut: filtres.statut.value,
+    });
+    if (visibles.length === 0) {
+      const message = elementsDuRegistre.length === 0 ? MESSAGE_REGISTRE_VIDE : MESSAGE_AUCUN_ELEMENT;
+      contenu.replaceChildren(element('p', 'registre-vide', message));
       return;
     }
     const listeElements = element('ul', 'liste-raid');
-    listeElements.append(...elements.map((el) => carteElement(el, { onModifier: passerEnModification, onClore })));
+    listeElements.append(...visibles.map((el) => carteElement(el, { onModifier: passerEnModification, onClore })));
     contenu.replaceChildren(listeElements);
+  }
+
+  // Appelé par l'application après chaque changement du registre.
+  // Ne remplace que la liste : la saisie en cours dans le formulaire et les filtres choisis sont gardés.
+  function afficherElements(elements) {
+    elementsDuRegistre = elements;
+    mettreAJourPorteurs();
+    afficherListe();
   }
 
   return {
@@ -119,8 +171,10 @@ export function creerRegistreRaid({ onValider, onClore }) {
     afficherElements,
     passerEnAjout,
 
-    // Appelé à l'ouverture du registre d'un projet : liste à jour et formulaire remis en ajout.
+    // Appelé à l'ouverture du registre d'un projet : filtres sur « Tous », liste à jour, formulaire en ajout.
+    // Les filtres d'un projet ne passent donc jamais au registre d'un autre.
     ouvrir(elements) {
+      reinitialiserFiltres();
       afficherElements(elements);
       passerEnAjout();
     },
@@ -170,16 +224,20 @@ function liste(nom, valeurs) {
   const select = document.createElement('select');
   select.id = `raid-${nom}`;
   select.name = nom;
-  for (const [valeur, libelle] of valeurs) {
-    const option = element('option', '', libelle);
-    option.value = valeur;
-    select.append(option);
-  }
+  select.append(...valeurs.map(option));
   return select;
 }
 
-function ligne(champ, libelle) {
-  const conteneur = element('div', 'champ-raid');
+// Le nom d'un porteur est posé avec textContent : du HTML dans un nom reste du texte.
+function option([valeur, libelle]) {
+  const el = element('option', '', libelle);
+  el.value = valeur;
+  return el;
+}
+
+// Classe « filtre-raid » pour les filtres, distincte de « champ-raid » (les champs du formulaire).
+function ligne(champ, libelle, classe = 'champ-raid') {
+  const conteneur = element('div', classe);
   const etiquette = element('label', '', libelle);
   etiquette.htmlFor = champ.id;
   conteneur.append(etiquette, champ);
