@@ -2,6 +2,7 @@ import { beforeEach, describe, test, expect } from 'vitest';
 import {
   ajouterElement,
   clore,
+  criticite,
   filtrerElements,
   listePorteurs,
   modifierElement,
@@ -373,5 +374,35 @@ describe('listePorteurs', () => {
 
   test('registre vide : aucun porteur', () => {
     expect(listePorteurs([])).toEqual([]);
+  });
+});
+
+describe('criticite', () => {
+  // Un risque réduit à ce dont criticite a besoin.
+  const risque = (probabilite, impact) => ({ type: 'risque', probabilite, impact });
+
+  test('1 × 1 = 1 → Basse', () => {
+    expect(criticite(risque(1, 1))).toBe('Basse');
+  });
+
+  // Seuils : Basse jusqu'à 7, Moyenne de 8 à 14, Haute à partir de 15.
+  // Seuls des produits possibles de deux valeurs de 1 à 5 sont testés : 7, 11, 13 et 14 n'en sont pas.
+  // Le passage Basse → Moyenne se joue donc entre 6 et 8, et Moyenne → Haute entre 12 et 15.
+  test.each([
+    [2, 3, 'Basse'],
+    [2, 4, 'Moyenne'],
+    [3, 4, 'Moyenne'],
+    [3, 5, 'Haute'],
+    [5, 5, 'Haute'],
+  ])('%i × %i → %s', (probabilite, impact, attendu) => {
+    expect(criticite(risque(probabilite, impact))).toBe(attendu);
+  });
+
+  test('risque saisi avant cette version, sans probabilité ni impact → Non évaluée', () => {
+    expect(criticite({ type: 'risque' })).toBe('Non évaluée');
+  });
+
+  test.each(['action', 'probleme', 'decision'])('%s : pas de criticité', (type) => {
+    expect(criticite({ type })).toBeNull();
   });
 });
