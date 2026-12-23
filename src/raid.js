@@ -3,6 +3,8 @@
 // d'un projet et renvoie une nouvelle liste (l'ancienne n'est jamais modifiée).
 // Un élément : { id, type, intitule, porteur, echeance, statut, source, historique },
 // echeance au format AAAA-MM-JJ ou null ; historique = [{ date: 'AAAA-MM-JJ', texte }].
+// Un risque a en plus probabilite et impact (entiers de 1 à 5) ; un risque saisi avant
+// leur arrivée n'a ni l'un ni l'autre (« non évalué »). Les autres types n'en ont jamais.
 // Il n'y a pas de suppression d'un élément : on le clôt, et le registre en garde la trace.
 import { dateDuJour, formaterDate } from './projets.js';
 
@@ -20,7 +22,11 @@ export const SOURCE_MANUELLE = 'saisie manuelle';
 // Haute à partir de 15, Moyenne à partir de 8, Basse en dessous.
 export const SEUILS_CRITICITE = { haute: 15, moyenne: 8 };
 
+// Valeurs possibles d'une probabilité ou d'un impact.
+export const NOTES = [1, 2, 3, 4, 5];
+
 const OBLIGATOIRES = { type: 'Type', intitule: 'Intitulé' };
+const EVALUATION = { probabilite: 'Probabilité', impact: 'Impact' };
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 // Id du prochain élément de ce type : préfixe du type + (plus grand numéro existant de ce type + 1).
@@ -47,12 +53,16 @@ export function criticite(element) {
 }
 
 // Renvoie la liste des messages d'erreur ; une liste vide veut dire que l'élément est valide.
-export function validerElement(element) {
+// creation : la probabilité et l'impact d'un risque ne sont obligatoires qu'à sa création.
+// Sans cette option (modification, données enregistrées), un risque sans évaluation reste valide :
+// sinon, les risques saisis avant l'évaluation seraient écartés au chargement.
+export function validerElement(element, { creation = false } = {}) {
   const erreurs = [];
 
-  const manquants = Object.keys(OBLIGATOIRES).filter((champ) => !String(element[champ] ?? '').trim());
+  const obligatoires = creation && element.type === 'risque' ? { ...OBLIGATOIRES, ...EVALUATION } : OBLIGATOIRES;
+  const manquants = Object.keys(obligatoires).filter((champ) => !String(element[champ] ?? '').trim());
   if (manquants.length > 0) {
-    erreurs.push(`Champs obligatoires à remplir : ${manquants.map((champ) => OBLIGATOIRES[champ]).join(', ')}.`);
+    erreurs.push(`Champs obligatoires à remplir : ${manquants.map((champ) => obligatoires[champ]).join(', ')}.`);
   }
 
   if (element.type && !TYPES.includes(element.type)) {
@@ -67,24 +77,55 @@ export function validerElement(element) {
     erreurs.push(`Statut invalide : choisir parmi ${STATUTS.map((statut) => LIBELLES_STATUT[statut]).join(', ')}.`);
   }
 
+  erreurs.push(...erreursEvaluation(element, creation));
   return erreurs;
 }
 
+// Contrôle de la probabilité et de l'impact présents (une valeur absente est traitée plus haut, à la création).
+function erreursEvaluation(element, creation) {
+  const presents = Object.keys(EVALUATION).filter((champ) => element[champ] != null);
+  if (presents.length === 0) return [];
+  if (element.type !== 'risque') return ['Probabilité et impact : réservés aux risques.'];
+
+  // NOTES.includes refuse aussi le texte '3', 2.5 et NaN : seuls les nombres entiers 1 à 5 y sont.
+  const erreurs = presents
+    .filter((champ) => !NOTES.includes(element[champ]))
+    .map((champ) => `${EVALUATION[champ]} invalide : entier de 1 à 5 attendu.`);
+  if (presents.length === 1 && !creation) erreurs.push('Probabilité et impact : renseigner les deux, ou aucun.');
+  return erreurs;
+}
+
+const estEvalue = (element) => element.probabilite != null && element.impact != null;
+
 // Met les champs modifiables reçus (d'un formulaire, par exemple) dans la forme d'un élément.
+// Seul un risque garde une probabilité et un impact ; pour les autres types, ils sont ignorés.
 function normaliser(donnees) {
-  return {
+  const champs = {
     intitule: String(donnees.intitule ?? '').trim(),
     porteur: String(donnees.porteur ?? '').trim(),
     echeance: donnees.echeance ? donnees.echeance : null,
     statut: donnees.statut,
   };
+  if (donnees.type === 'risque') {
+    for (const champ of Object.keys(EVALUATION)) {
+      const note = enNombre(donnees[champ]);
+      if (note !== null) champs[champ] = note;
+    }
+  }
+  return champs;
+}
+
+// '3' → 3 ; vide ou absent → null ; 'abc' → NaN, que la validation refusera ensuite.
+function enNombre(valeur) {
+  if (valeur == null || String(valeur).trim() === '') return null;
+  return Number(valeur);
 }
 
 // Renvoie { elements, erreurs } : en cas d'erreur, la liste est rendue telle quelle.
 // Un élément est toujours créé au statut Ouvert, quel que soit le statut reçu.
 export function ajouterElement(elements, donnees, aujourdHui = dateDuJour()) {
   const element = { type: donnees.type ?? '', ...normaliser({ ...donnees, statut: 'ouvert' }) };
-  const erreurs = validerElement(element);
+  const erreurs = validerElement(element, { creation: true });
   if (erreurs.length > 0) return { elements, erreurs };
 
   const nouveau = {
@@ -96,14 +137,21 @@ export function ajouterElement(elements, donnees, aujourdHui = dateDuJour()) {
   return { elements: [...elements, nouveau], erreurs: [] };
 }
 
-// Modifie l'intitulé, le porteur, l'échéance et le statut ; l'id, le type, la source et l'historique
-// passés dans les changements sont ignorés. Chaque champ changé ajoute une ligne datée à l'historique.
+// Modifie l'intitulé, le porteur, l'échéance, le statut, et pour un risque la probabilité et l'impact ;
+// l'id, le type, la source et l'historique passés dans les changements sont ignorés.
+// Chaque champ changé ajoute une ligne datée à l'historique.
+// Une évaluation ne se retire pas : un risque évalué le reste.
 export function modifierElement(elements, id, changements, aujourdHui = dateDuJour()) {
   const ancien = elements.find((element) => element.id === id);
   if (!ancien) return { elements, erreurs: ['Élément introuvable.'] };
 
   const { id: _id, type: _type, source: _source, historique: _historique, ...modifiables } = changements;
-  const element = { ...ancien, ...normaliser({ ...ancien, ...modifiables }) };
+  // La probabilité et l'impact viennent uniquement de normaliser : une valeur vidée n'est pas reprise de l'ancien.
+  const { probabilite: _probabilite, impact: _impact, ...ancienSansEvaluation } = ancien;
+  const element = { ...ancienSansEvaluation, ...normaliser({ ...ancien, ...modifiables }) };
+  if (estEvalue(ancien) && !estEvalue(element)) {
+    return { elements, erreurs: ['Probabilité et impact : une évaluation ne peut pas être retirée.'] };
+  }
   const erreurs = validerElement(element);
   if (erreurs.length > 0) return { elements, erreurs };
 
@@ -120,6 +168,8 @@ function lignesHistorique(ancien, nouveau) {
   if (nouveau.intitule !== ancien.intitule) lignes.push('intitulé modifié');
   if (nouveau.porteur !== ancien.porteur) lignes.push('porteur modifié');
   if (nouveau.echeance !== ancien.echeance) lignes.push('échéance modifiée');
+  if (nouveau.probabilite !== ancien.probabilite) lignes.push('probabilité modifiée');
+  if (nouveau.impact !== ancien.impact) lignes.push('impact modifié');
   if (nouveau.statut !== ancien.statut) {
     lignes.push(nouveau.statut === 'clos' ? 'clos' : `statut ${LIBELLES_STATUT[nouveau.statut]}`);
   }
