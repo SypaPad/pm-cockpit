@@ -4,6 +4,7 @@ import {
   clore,
   criticite,
   filtrerElements,
+  indicateursDuRegistre,
   listePorteurs,
   modifierElement,
   prochainId,
@@ -605,5 +606,86 @@ describe('probabilité et impact d’un risque', () => {
       expect(resultat.erreurs).toEqual([]);
       expect(resultat.elements).toBe(depart);
     });
+  });
+});
+
+describe('indicateursDuRegistre', () => {
+  // Date du jour fixée : le calcul la reçoit en paramètre, il ne lit jamais l'horloge.
+  const AUJOURDHUI = MERCREDI; // 2026-12-23
+  const HIER = MARDI;
+  const DEMAIN = '2026-12-24';
+
+  let numero = 0;
+  const actionDue = (echeance, statut = 'ouvert') => ({ id: `ACT-${++numero}`, type: 'action', echeance, statut });
+  const risque = (probabilite, impact, statut = 'ouvert') => ({
+    id: `RSK-${++numero}`,
+    type: 'risque',
+    echeance: null,
+    statut,
+    probabilite,
+    impact,
+  });
+  const compter = (...elements) => indicateursDuRegistre(elements, AUJOURDHUI);
+
+  test('registre vide → 0 action en retard, 0 risque Haut', () => {
+    expect(indicateursDuRegistre([], AUJOURDHUI)).toEqual({ actionsEnRetard: 0, risquesHauts: 0 });
+  });
+
+  describe('actions en retard', () => {
+    test.each(['ouvert', 'en-cours'])('échéance d’hier, statut %s → en retard', (statut) => {
+      expect(compter(actionDue(HIER, statut)).actionsEnRetard).toBe(1);
+    });
+
+    test('échéance du jour → pas en retard', () => {
+      expect(compter(actionDue(AUJOURDHUI)).actionsEnRetard).toBe(0);
+    });
+
+    test('échéance de demain → pas en retard', () => {
+      expect(compter(actionDue(DEMAIN)).actionsEnRetard).toBe(0);
+    });
+
+    test('sans échéance → jamais en retard', () => {
+      expect(compter(actionDue(null)).actionsEnRetard).toBe(0);
+    });
+
+    test('close avec une échéance passée → pas en retard', () => {
+      expect(compter(actionDue(HIER, 'clos')).actionsEnRetard).toBe(0);
+    });
+
+    test('un problème avec une échéance passée n’est pas compté : seules les actions le sont', () => {
+      expect(compter({ id: 'PB-1', type: 'probleme', echeance: HIER, statut: 'ouvert' }).actionsEnRetard).toBe(0);
+    });
+  });
+
+  describe('risques Hauts', () => {
+    test.each(['ouvert', 'en-cours'])('risque Haut (3 × 5), statut %s → compté', (statut) => {
+      expect(compter(risque(3, 5, statut)).risquesHauts).toBe(1);
+    });
+
+    test('risque Haut clos → pas compté', () => {
+      expect(compter(risque(5, 5, 'clos')).risquesHauts).toBe(0);
+    });
+
+    test('risque Moyen (3 × 4 = 12) → pas compté', () => {
+      expect(compter(risque(3, 4)).risquesHauts).toBe(0);
+    });
+
+    test('risque « Non évaluée » → pas compté', () => {
+      expect(compter({ id: 'RSK-9', type: 'risque', echeance: null, statut: 'ouvert' }).risquesHauts).toBe(0);
+    });
+  });
+
+  test('registre complet : chaque élément est compté une fois, au bon endroit', () => {
+    const resultat = compter(
+      actionDue(HIER),
+      actionDue('2026-11-30', 'en-cours'),
+      actionDue(AUJOURDHUI),
+      actionDue(HIER, 'clos'),
+      risque(3, 5),
+      risque(4, 4, 'clos'),
+      risque(2, 2),
+    );
+
+    expect(resultat).toEqual({ actionsEnRetard: 2, risquesHauts: 1 });
   });
 });

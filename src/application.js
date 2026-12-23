@@ -3,8 +3,16 @@
 import { creerBarreFiltres } from './barre-filtres.js';
 import { creerFormulaire, MESSAGE_STOCKAGE } from './formulaire.js';
 import { afficherPortefeuille, MESSAGE_AUCUN_RESULTAT, MESSAGE_VIDE } from './portefeuille.js';
-import { ajouterProjet, modifierProjet, supprimerProjet } from './projets.js';
-import { ajouterElement, clore, modifierElement, registreDuProjet, remplacerRegistre, supprimerRegistre } from './raid.js';
+import { ajouterProjet, dateDuJour, modifierProjet, supprimerProjet } from './projets.js';
+import {
+  ajouterElement,
+  clore,
+  indicateursDuRegistre,
+  modifierElement,
+  registreDuProjet,
+  remplacerRegistre,
+  supprimerRegistre,
+} from './raid.js';
 import { creerRegistreRaid } from './registre-raid.js';
 import { charger, enregistrer } from './stockage.js';
 import { chargerRegistres, enregistrerRegistres } from './stockage-raid.js';
@@ -34,6 +42,7 @@ export function demarrerApplication(racine) {
     barre.mettreAJourPms(listePms(projets)); // un PM disparu fait revenir le filtre à « Tous »
     const { tri, meteo, pm } = barre.lire();
     const visibles = trierProjets(filtrerProjets(projets, { meteo, pm }), tri);
+    const aujourdHui = dateDuJour(); // lue une fois par affichage, puis transmise au calcul
 
     afficherPortefeuille(zoneListe, visibles, {
       ecartes,
@@ -42,6 +51,7 @@ export function demarrerApplication(racine) {
       onSupprimer: supprimer,
       onRegistre: basculerRegistre,
       panneau: idProjetRaid === null ? null : { idProjet: idProjetRaid, element: panneauRaid.element },
+      indicateurs: (projet) => indicateursDuRegistre(registreDuProjet(registres, projet.id), aujourdHui),
     });
   }
 
@@ -155,6 +165,7 @@ export function demarrerApplication(racine) {
       return false;
     }
     registres = nouveaux;
+    afficher(); // les indicateurs du portefeuille suivent le registre ; le panneau ouvert est gardé
     return true;
   }
 }
