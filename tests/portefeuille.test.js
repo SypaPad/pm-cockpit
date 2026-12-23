@@ -174,3 +174,28 @@ describe('bouton « Registre RAID »', () => {
     expect(carteA.querySelector('.bouton-registre').getAttribute('aria-expanded')).toBe('false');
   });
 });
+
+describe('indicateurs du projet', () => {
+  test('chaque carte affiche ses actions en retard et ses risques Hauts', () => {
+    const parProjet = { a: { actionsEnRetard: 2, risquesHauts: 1 }, b: { actionsEnRetard: 0, risquesHauts: 3 } };
+    afficherPortefeuille(zone, [projetA, projetB], { indicateurs: (projet) => parProjet[projet.id] });
+    const cartes = [...zone.querySelectorAll('.projet')];
+
+    expect(cartes.map((c) => texte('.projet-indicateurs', c))).toEqual([
+      'Actions en retard : 2 · Risques hauts : 1',
+      'Actions en retard : 0 · Risques hauts : 3',
+    ]);
+  });
+
+  test('« 0 » est affiché quand il n’y a rien à signaler', () => {
+    afficherPortefeuille(zone, [projetA], { indicateurs: () => ({ actionsEnRetard: 0, risquesHauts: 0 }) });
+
+    expect(texte('.projet-indicateurs')).toBe('Actions en retard : 0 · Risques hauts : 0');
+  });
+
+  test('sans calcul d’indicateurs fourni, la ligne n’apparaît pas', () => {
+    afficherPortefeuille(zone, [projetA]);
+
+    expect(zone.querySelector('.projet-indicateurs')).toBeNull();
+  });
+});

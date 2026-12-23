@@ -15,10 +15,11 @@ export const MESSAGE_AUCUN_RESULTAT = 'Aucun projet ne correspond aux filtres';
 //   sur les boutons de la carte. L'affichage ne décide rien : il prévient l'application, qui sait quoi faire.
 // - panneau : { idProjet, element } = registre RAID ouvert, placé sous la carte de ce projet.
 //   C'est toujours le même élément de la page qui est déplacé : la saisie en cours y est gardée.
+// - indicateurs(projet) → { actionsEnRetard, risquesHauts } : l'application les calcule, la carte les affiche.
 export function afficherPortefeuille(
   conteneur,
   projets,
-  { ecartes = 0, messageVide = MESSAGE_VIDE, onModifier, onSupprimer, onRegistre, panneau = null } = {},
+  { ecartes = 0, messageVide = MESSAGE_VIDE, onModifier, onSupprimer, onRegistre, panneau = null, indicateurs = null } = {},
 ) {
   const elements = [];
 
@@ -28,14 +29,16 @@ export function afficherPortefeuille(
     elements.push(element('p', 'etat-vide', messageVide));
   } else {
     const liste = element('ul', 'portefeuille');
-    liste.append(...projets.map((projet) => carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau })));
+    liste.append(
+      ...projets.map((projet) => carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau, indicateurs })),
+    );
     elements.push(liste);
   }
 
   conteneur.replaceChildren(...elements);
 }
 
-function carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau }) {
+function carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau, indicateurs }) {
   const carte = element('li', 'projet');
   carte.append(
     element('h2', 'projet-titre', projet.titre),
@@ -44,6 +47,12 @@ function carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau }) {
   );
   if (projet.fin) carte.append(element('p', 'projet-fin', `Fin : ${formaterDate(projet.fin)}`));
   carte.append(element('p', `meteo meteo-${projet.meteo}`, `Météo : ${LIBELLES_METEO[projet.meteo]}`));
+  if (indicateurs) {
+    const { actionsEnRetard, risquesHauts } = indicateurs(projet);
+    carte.append(
+      element('p', 'projet-indicateurs', `Actions en retard : ${actionsEnRetard} · Risques hauts : ${risquesHauts}`),
+    );
+  }
 
   const boutons = [];
   if (onModifier) boutons.push(boutonCarte('Modifier', 'bouton-modifier', projet, onModifier));

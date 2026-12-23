@@ -52,6 +52,22 @@ export function criticite(element) {
   return 'Basse';
 }
 
+// Une action est en retard si son échéance est strictement avant aujourd'hui et qu'elle n'est pas close.
+// Une échéance du jour n'est pas en retard. Les dates AAAA-MM-JJ se comparent comme des textes :
+// '2026-12-22' < '2026-12-23'.
+function estEnRetard(element, aujourdHui) {
+  return element.type === 'action' && element.statut !== 'clos' && element.echeance !== null && element.echeance < aujourdHui;
+}
+
+// Indicateurs d'un projet pour le portefeuille. aujourdHui (AAAA-MM-JJ) est reçu en paramètre,
+// jamais lu ici : les tests passent une date fixe.
+export function indicateursDuRegistre(elements, aujourdHui) {
+  return {
+    actionsEnRetard: elements.filter((element) => estEnRetard(element, aujourdHui)).length,
+    risquesHauts: elements.filter((element) => element.statut !== 'clos' && criticite(element) === 'Haute').length,
+  };
+}
+
 // Renvoie la liste des messages d'erreur ; une liste vide veut dire que l'élément est valide.
 // creation : la probabilité et l'impact d'un risque ne sont obligatoires qu'à sa création.
 // Sans cette option (modification, données enregistrées), un risque sans évaluation reste valide :

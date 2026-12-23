@@ -641,6 +641,37 @@ describe('registre RAID', () => {
     expect(registresStockes()[idDuProjet('Migration CRM')][0]).toMatchObject({ probabilite: 3, impact: 5 });
   });
 
+  // La date du jour des tests est le 19/12/2026 (vi.setSystemTime plus haut).
+  const indicateursDe = (titre) =>
+    [...document.querySelectorAll('.projet')]
+      .find((carte) => carte.querySelector('.projet-titre').textContent === titre)
+      .querySelector('.projet-indicateurs').textContent;
+
+  test('indicateurs : un projet sans registre affiche 0 et 0', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+
+    expect(indicateursDe('Migration CRM')).toBe('Actions en retard : 0 · Risques hauts : 0');
+  });
+
+  test('indicateurs : mis à jour dès qu’un élément est ajouté ou clos, pour le seul projet concerné', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    ajouter(intranet);
+    ouvrirLeRegistre('Migration CRM');
+
+    ajouterElement({ type: 'action', intitule: 'Relancer le fournisseur', echeance: '2026-12-18' });
+    ajouterElement({ type: 'action', intitule: 'Valider le budget', echeance: '2026-12-19' });
+    ajouterElement({ type: 'risque', intitule: 'Retard fournisseur', probabilite: '3', impact: '5' });
+
+    expect(indicateursDe('Migration CRM')).toBe('Actions en retard : 1 · Risques hauts : 1');
+    expect(indicateursDe('Refonte intranet')).toBe('Actions en retard : 0 · Risques hauts : 0');
+
+    cliquerSurElement('Clore', 'ACT-1');
+
+    expect(indicateursDe('Migration CRM')).toBe('Actions en retard : 0 · Risques hauts : 1');
+  });
+
   test('les éléments sont toujours là après un rechargement de la page', () => {
     ouvrirLaPage();
     ajouter(crm);
