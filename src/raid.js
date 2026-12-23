@@ -16,6 +16,10 @@ export const LIBELLES_STATUT = { ouvert: 'Ouvert', 'en-cours': 'En cours', clos:
 
 export const SOURCE_MANUELLE = 'saisie manuelle';
 
+// Seuils de criticité d'un risque (probabilité × impact) : le seul endroit où ils sont écrits.
+// Haute à partir de 15, Moyenne à partir de 8, Basse en dessous.
+export const SEUILS_CRITICITE = { haute: 15, moyenne: 8 };
+
 const OBLIGATOIRES = { type: 'Type', intitule: 'Intitulé' };
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,6 +31,19 @@ export function prochainId(elements, type) {
     .filter((element) => element.type === type)
     .map((element) => Number(element.id.slice(prefixe.length + 1)));
   return `${prefixe}-${Math.max(0, ...numeros) + 1}`;
+}
+
+// Criticité d'un risque, calculée à chaque affichage et jamais enregistrée.
+// Un risque saisi avant l'évaluation (sans probabilité ni impact) est « Non évaluée ».
+// Une action, un problème ou une décision n'a pas de criticité : null.
+export function criticite(element) {
+  if (element.type !== 'risque') return null;
+  if (element.probabilite == null || element.impact == null) return 'Non évaluée';
+
+  const produit = element.probabilite * element.impact;
+  if (produit >= SEUILS_CRITICITE.haute) return 'Haute';
+  if (produit >= SEUILS_CRITICITE.moyenne) return 'Moyenne';
+  return 'Basse';
 }
 
 // Renvoie la liste des messages d'erreur ; une liste vide veut dire que l'élément est valide.
