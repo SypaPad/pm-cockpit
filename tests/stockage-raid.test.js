@@ -45,6 +45,29 @@ describe('enregistrement et rechargement', () => {
     expect(chargerRegistres()).toEqual(registres);
   });
 
+  test('un risque évalué est retrouvé avec sa probabilité et son impact', () => {
+    const risqueEvalue = { ...risque, id: 'RSK-2', probabilite: 3, impact: 5 };
+    enregistrerRegistres({ p1: [risqueEvalue] });
+
+    expect(chargerRegistres()).toEqual({ p1: [risqueEvalue] });
+  });
+
+  // Format écrit par la version précédente : aucun élément n'a de probabilité ni d'impact.
+  test('données à l’ancien format : aucun élément n’est écarté, rien n’est ajouté', () => {
+    const anciennes = {
+      p1: [
+        action,
+        risque,
+        { ...action, id: 'PB-1', type: 'probleme' },
+        { ...action, id: 'DEC-1', type: 'decision' },
+      ],
+      p2: [{ ...risque, id: 'RSK-3', statut: 'ouvert' }],
+    };
+    stocker(anciennes);
+
+    expect(chargerRegistres()).toEqual(anciennes);
+  });
+
   test('les registres sont écrits en JSON sous leur propre clé, pm-cockpit.raid', () => {
     enregistrerRegistres({ p1: [action] });
 
@@ -109,6 +132,10 @@ describe('élément illisible → écarté seul, sans message', () => {
     ['historique absent', sansHistorique],
     ['ligne d’historique sans date valide', { ...action, historique: [{ date: '21/12/2026', texte: 'créé' }] }],
     ['ligne d’historique sans texte', { ...action, historique: [{ date: '2026-12-21' }] }],
+    ['risque de probabilité 7', { ...risque, id: 'RSK-2', probabilite: 7, impact: 4 }],
+    ['risque de probabilité en texte', { ...risque, id: 'RSK-2', probabilite: '3', impact: 4 }],
+    ['risque évalué à moitié', { ...risque, id: 'RSK-2', impact: 4 }],
+    ['action avec une probabilité et un impact', { ...action, id: 'ACT-2', probabilite: 3, impact: 4 }],
   ])('%s', (_nom, illisible) => {
     stocker({ p1: [action, illisible, risque] });
 

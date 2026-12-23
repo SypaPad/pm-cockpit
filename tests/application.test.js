@@ -574,7 +574,9 @@ describe('registre RAID', () => {
     ajouter(crm);
     ajouter(intranet);
     ouvrirLeRegistre('Migration CRM');
-    for (const type of ['action', 'action', 'risque', 'probleme', 'decision']) ajouterElement({ type, intitule: 'Élément' });
+    for (const type of ['action', 'action', 'risque', 'probleme', 'decision']) {
+      ajouterElement({ type, intitule: 'Élément', probabilite: '3', impact: '4' });
+    }
 
     ouvrirLeRegistre('Refonte intranet');
     ajouterElement({ type: 'action', intitule: 'Élément' });
@@ -611,7 +613,7 @@ describe('registre RAID', () => {
     ouvrirLaPage();
     ajouter(crm);
     ouvrirLeRegistre('Migration CRM');
-    ajouterElement({ type: 'risque', intitule: 'Retard fournisseur' });
+    ajouterElement({ type: 'risque', intitule: 'Retard fournisseur', probabilite: '2', impact: '3' });
     vi.setSystemTime(new Date('2026-12-21T10:00:00+01:00'));
 
     cliquerSurElement('Clore', 'RSK-1');
@@ -620,6 +622,23 @@ describe('registre RAID', () => {
     expect(document.querySelector('.element-raid-historique li:last-child').textContent).toBe('21/12/2026 : clos');
     expect(document.querySelector('.bouton-clore')).toBeNull();
     expect(registresStockes()[idDuProjet('Migration CRM')][0].statut).toBe('clos');
+  });
+
+  test('risque : sans probabilité ni impact, refusé avec un message ; évalué 3 × 5, affiché Haute et enregistré', () => {
+    ouvrirLaPage();
+    ajouter(crm);
+    ouvrirLeRegistre('Migration CRM');
+
+    ajouterElement({ type: 'risque', intitule: 'Retard fournisseur' });
+    expect(erreursRaid()).toEqual(['Champs obligatoires à remplir : Probabilité, Impact.']);
+    expect(entetes()).toEqual([]);
+
+    ajouterElement({ probabilite: '3', impact: '5' });
+    expect(entetes()).toEqual(['RSK-1 · Risque · Ouvert']);
+    expect(document.querySelector('.element-raid-criticite').textContent).toBe(
+      'Probabilité 3 · Impact 5 · Criticité : Haute',
+    );
+    expect(registresStockes()[idDuProjet('Migration CRM')][0]).toMatchObject({ probabilite: 3, impact: 5 });
   });
 
   test('les éléments sont toujours là après un rechargement de la page', () => {
@@ -727,7 +746,7 @@ describe('filtres du registre RAID', () => {
     ouvrirLeRegistre('Migration CRM');
     validerElement({ type: 'action', intitule: 'Relancer le fournisseur', porteur: 'S. Roux' });
     validerElement({ type: 'action', intitule: 'Valider le budget', porteur: 'Alice Martin' });
-    validerElement({ type: 'risque', intitule: 'Retard de livraison', porteur: 'S. Roux' });
+    validerElement({ type: 'risque', intitule: 'Retard de livraison', porteur: 'S. Roux', probabilite: '4', impact: '4' });
   }
 
   test('les actions ouvertes de S. Roux', () => {
@@ -746,7 +765,7 @@ describe('filtres du registre RAID', () => {
     choisir('type', 'risque');
 
     validerElement({ type: 'action', intitule: 'Hors filtre' });
-    validerElement({ type: 'risque', intitule: 'Dans le filtre' });
+    validerElement({ type: 'risque', intitule: 'Dans le filtre', probabilite: '1', impact: '2' });
 
     expect(idsAffiches()).toEqual(['RSK-1', 'RSK-2']);
     expect(Object.values(JSON.parse(localStorage.getItem(CLE_RAID)))[0].map((e) => e.id)).toEqual([
