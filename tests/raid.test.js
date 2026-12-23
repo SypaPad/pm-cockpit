@@ -2,6 +2,7 @@ import { beforeEach, describe, test, expect } from 'vitest';
 import {
   ajouterElement,
   clore,
+  criticite,
   filtrerElements,
   listePorteurs,
   modifierElement,
@@ -123,7 +124,14 @@ describe('ajouterElement', () => {
   });
 
   test('intitulé et porteur sont nettoyés de leurs espaces ; une échéance vide devient null', () => {
-    const [element] = unRegistre({ type: 'risque', intitule: '  Retard  ', porteur: '  Bruno  ', echeance: '' });
+    const [element] = unRegistre({
+      type: 'risque',
+      intitule: '  Retard  ',
+      porteur: '  Bruno  ',
+      echeance: '',
+      probabilite: '3',
+      impact: '4',
+    });
 
     expect(element).toMatchObject({ intitule: 'Retard', porteur: 'Bruno', echeance: null });
   });
@@ -137,7 +145,7 @@ describe('ajouterElement', () => {
   test('les ids se suivent par type : action, action, risque → ACT-1, ACT-2, RSK-1', () => {
     let registre = [];
     for (const type of ['action', 'action', 'risque']) {
-      registre = ajouterElement(registre, { type, intitule: 'Élément' }, LUNDI).elements;
+      registre = ajouterElement(registre, { type, intitule: 'Élément', probabilite: '3', impact: '4' }, LUNDI).elements;
     }
 
     expect(registre.map((element) => element.id)).toEqual(['ACT-1', 'ACT-2', 'RSK-1']);
@@ -236,7 +244,8 @@ describe('modifierElement', () => {
   });
 
   test('seul l’élément visé change', () => {
-    const depart = ajouterElement(unRegistre(), { type: 'risque', intitule: 'Retard' }, LUNDI).elements;
+    const depart = ajouterElement(unRegistre(), { type: 'risque', intitule: 'Retard', probabilite: '3', impact: '4' }, LUNDI)
+      .elements;
     const { elements: registre } = modifierElement(depart, 'RSK-1', { statut: 'en-cours' }, MARDI);
 
     expect(registre[0]).toBe(depart[0]);
@@ -373,5 +382,228 @@ describe('listePorteurs', () => {
 
   test('registre vide : aucun porteur', () => {
     expect(listePorteurs([])).toEqual([]);
+  });
+});
+
+describe('criticite', () => {
+  // Un risque réduit à ce dont criticite a besoin.
+  const risque = (probabilite, impact) => ({ type: 'risque', probabilite, impact });
+
+  test('1 × 1 = 1 → Basse', () => {
+    expect(criticite(risque(1, 1))).toBe('Basse');
+  });
+
+  // Seuils : Basse jusqu'à 7, Moyenne de 8 à 14, Haute à partir de 15.
+  // Seuls des produits possibles de deux valeurs de 1 à 5 sont testés : 7, 11, 13 et 14 n'en sont pas.
+  // Le passage Basse → Moyenne se joue donc entre 6 et 8, et Moyenne → Haute entre 12 et 15.
+  test.each([
+    [2, 3, 'Basse'],
+    [2, 4, 'Moyenne'],
+    [3, 4, 'Moyenne'],
+    [3, 5, 'Haute'],
+    [5, 5, 'Haute'],
+  ])('%i × %i → %s', (probabilite, impact, attendu) => {
+    expect(criticite(risque(probabilite, impact))).toBe(attendu);
+  });
+
+  test('risque saisi avant cette version, sans probabilité ni impact → Non évaluée', () => {
+    expect(criticite({ type: 'risque' })).toBe('Non évaluée');
+  });
+
+  test.each(['action', 'probleme', 'decision'])('%s : pas de criticité', (type) => {
+    expect(criticite({ type })).toBeNull();
+  });
+});
+
+describe('probabilité et impact d’un risque', () => {
+  // Ce que le formulaire transmet : des textes ('3'), un champ laissé vide valant ''.
+  const risqueSaisi = { type: 'risque', intitule: 'Retard fournisseur', porteur: 'S. Roux', probabilite: '3', impact: '4' };
+  const unRisque = () => ajouterElement([], risqueSaisi, LUNDI).elements;
+
+  // Un risque enregistré avant cette version : ni probabilité ni impact.
+  const ancienRisque = {
+    id: 'RSK-1',
+    type: 'risque',
+    intitule: 'Retard fournisseur',
+    porteur: '',
+    echeance: null,
+    statut: 'ouvert',
+    source: 'saisie manuelle',
+    historique: [{ date: LUNDI, texte: 'créé' }],
+  };
+
+  const MESSAGE_HORS_BORNES = (libelle) => `${libelle} invalide : entier de 1 à 5 attendu.`;
+
+  describe('création', () => {
+    test('« 3 » et « 4 » saisis → enregistrés comme les nombres 3 et 4', () => {
+      const [risque] = unRisque();
+
+      expect(risque).toMatchObject({ probabilite: 3, impact: 4 });
+      expect(criticite(risque)).toBe('Moyenne');
+    });
+
+    test.each([
+      ['laissées vides', { probabilite: '', impact: '' }, 'Probabilité, Impact'],
+      ['absentes', { probabilite: undefined, impact: undefined }, 'Probabilité, Impact'],
+      ['probabilité seule', { impact: '' }, 'Impact'],
+      ['impact seul', { probabilite: '' }, 'Probabilité'],
+    ])('%s → refusé, rien n’est ajouté', (_nom, changements, champs) => {
+      const resultat = ajouterElement([], { ...risqueSaisi, ...changements }, LUNDI);
+
+      expect(resultat.erreurs).toEqual([`Champs obligatoires à remplir : ${champs}.`]);
+      expect(resultat.elements).toEqual([]);
+    });
+
+    test('les champs obligatoires manquants sont cités dans un seul message', () => {
+      const { erreurs } = ajouterElement([], { type: 'risque', intitule: '' }, LUNDI);
+
+      expect(erreurs).toEqual(['Champs obligatoires à remplir : Intitulé, Probabilité, Impact.']);
+    });
+
+    test.each(['0', '6', '-1', '2.5', 'abc'])('probabilité « %s » → refusée', (valeur) => {
+      const resultat = ajouterElement([], { ...risqueSaisi, probabilite: valeur }, LUNDI);
+
+      expect(resultat.erreurs).toEqual([MESSAGE_HORS_BORNES('Probabilité')]);
+      expect(resultat.elements).toEqual([]);
+    });
+
+    test.each(['0', '6', '-1', '2.5', 'abc'])('impact « %s » → refusé', (valeur) => {
+      const resultat = ajouterElement([], { ...risqueSaisi, impact: valeur }, LUNDI);
+
+      expect(resultat.erreurs).toEqual([MESSAGE_HORS_BORNES('Impact')]);
+    });
+
+    test.each(['action', 'probleme', 'decision'])('%s : probabilité et impact transmis sont ignorés', (type) => {
+      const { elements: registre, erreurs } = ajouterElement([], { ...risqueSaisi, type }, LUNDI);
+
+      expect(erreurs).toEqual([]);
+      expect(registre[0]).not.toHaveProperty('probabilite');
+      expect(registre[0]).not.toHaveProperty('impact');
+    });
+  });
+
+  describe('validerElement : contrôle d’un élément déjà enregistré', () => {
+    test('un risque saisi avant cette version, sans probabilité ni impact, est valide', () => {
+      expect(validerElement(ancienRisque)).toEqual([]);
+    });
+
+    test('un risque évalué est valide', () => {
+      expect(validerElement({ ...ancienRisque, probabilite: 5, impact: 1 })).toEqual([]);
+    });
+
+    test.each([
+      ['probabilité seule', { probabilite: 3 }],
+      ['impact seul', { impact: 3 }],
+    ])('%s → refusé : les deux, ou aucun', (_nom, changements) => {
+      expect(validerElement({ ...ancienRisque, ...changements })).toEqual([
+        'Probabilité et impact : renseigner les deux, ou aucun.',
+      ]);
+    });
+
+    test.each([
+      ['hors de 1 à 5', 7],
+      ['texte au lieu d’un nombre', '3'],
+      ['non entière', 2.5],
+    ])('probabilité %s → refusée', (_nom, probabilite) => {
+      expect(validerElement({ ...ancienRisque, probabilite, impact: 4 })).toEqual([MESSAGE_HORS_BORNES('Probabilité')]);
+    });
+
+    test.each(['action', 'probleme', 'decision'])('%s avec une probabilité et un impact → refusé', (type) => {
+      expect(validerElement({ ...ancienRisque, type, probabilite: 3, impact: 4 })).toEqual([
+        'Probabilité et impact : réservés aux risques.',
+      ]);
+    });
+  });
+
+  describe('modification', () => {
+    test('probabilité changée → enregistrée en nombre, « probabilité modifiée » dans l’historique', () => {
+      const { elements: registre, erreurs } = modifierElement(unRisque(), 'RSK-1', { probabilite: '5' }, MARDI);
+
+      expect(erreurs).toEqual([]);
+      expect(registre[0].probabilite).toBe(5);
+      expect(registre[0].historique.at(-1)).toEqual({ date: MARDI, texte: 'probabilité modifiée' });
+      expect(criticite(registre[0])).toBe('Haute');
+    });
+
+    test('impact changé → « impact modifié » dans l’historique', () => {
+      const { elements: registre } = modifierElement(unRisque(), 'RSK-1', { impact: '1' }, MARDI);
+
+      expect(registre[0].impact).toBe(1);
+      expect(registre[0].historique.at(-1)).toEqual({ date: MARDI, texte: 'impact modifié' });
+    });
+
+    test('les mêmes valeurs ressaisies (« 3 » pour 3) ne changent rien', () => {
+      const depart = unRisque();
+      const resultat = modifierElement(depart, 'RSK-1', { probabilite: '3', impact: '4' }, MARDI);
+
+      expect(resultat.elements).toBe(depart);
+    });
+
+    test('valeur hors de 1 à 5 → refusée, rien ne change', () => {
+      const depart = unRisque();
+      const resultat = modifierElement(depart, 'RSK-1', { impact: '6' }, MARDI);
+
+      expect(resultat.erreurs).toEqual([MESSAGE_HORS_BORNES('Impact')]);
+      expect(resultat.elements).toBe(depart);
+    });
+
+    test.each([
+      ['la probabilité', { probabilite: '' }],
+      ['l’impact', { impact: '' }],
+      ['les deux', { probabilite: '', impact: '' }],
+    ])('retirer %s d’un risque évalué → refusé, rien ne change', (_nom, changements) => {
+      const depart = unRisque();
+      const resultat = modifierElement(depart, 'RSK-1', changements, MARDI);
+
+      expect(resultat.erreurs).toEqual(['Probabilité et impact : une évaluation ne peut pas être retirée.']);
+      expect(resultat.elements).toBe(depart);
+    });
+
+    test('risque saisi avant cette version : modifiable sans être évalué', () => {
+      const { elements: registre, erreurs } = modifierElement(
+        [ancienRisque],
+        'RSK-1',
+        { intitule: 'Retard de livraison', probabilite: '', impact: '' },
+        MARDI,
+      );
+
+      expect(erreurs).toEqual([]);
+      expect(registre[0].intitule).toBe('Retard de livraison');
+      expect(registre[0]).not.toHaveProperty('probabilite');
+      expect(registre[0]).not.toHaveProperty('impact');
+      expect(criticite(registre[0])).toBe('Non évaluée');
+    });
+
+    test('risque saisi avant cette version : clôturable sans être évalué', () => {
+      const { elements: registre, erreurs } = clore([ancienRisque], 'RSK-1', MARDI);
+
+      expect(erreurs).toEqual([]);
+      expect(registre[0].statut).toBe('clos');
+    });
+
+    test('risque saisi avant cette version : on peut l’évaluer ensuite', () => {
+      const { elements: registre } = modifierElement([ancienRisque], 'RSK-1', { probabilite: '2', impact: '4' }, MARDI);
+
+      expect(registre[0]).toMatchObject({ probabilite: 2, impact: 4 });
+      expect(registre[0].historique.slice(1)).toEqual([
+        { date: MARDI, texte: 'probabilité modifiée' },
+        { date: MARDI, texte: 'impact modifié' },
+      ]);
+      expect(criticite(registre[0])).toBe('Moyenne');
+    });
+
+    test('risque saisi avant cette version : l’évaluer à moitié → refusé', () => {
+      const resultat = modifierElement([ancienRisque], 'RSK-1', { probabilite: '2', impact: '' }, MARDI);
+
+      expect(resultat.erreurs).toEqual(['Probabilité et impact : renseigner les deux, ou aucun.']);
+    });
+
+    test('action : une probabilité transmise est ignorée', () => {
+      const depart = unRegistre();
+      const resultat = modifierElement(depart, 'ACT-1', { probabilite: '3', impact: '4' }, MARDI);
+
+      expect(resultat.erreurs).toEqual([]);
+      expect(resultat.elements).toBe(depart);
+    });
   });
 });

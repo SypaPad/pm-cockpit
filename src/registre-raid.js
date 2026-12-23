@@ -3,7 +3,17 @@
 // Le texte est toujours posé avec textContent, jamais innerHTML : du HTML saisi reste du texte.
 // Il n'y a volontairement pas de bouton « Supprimer » : un élément se clôt, il ne disparaît pas.
 import { formaterDate } from './projets.js';
-import { filtrerElements, LIBELLES_STATUT, LIBELLES_TYPE, listePorteurs, STATUTS, TYPES, texteHistorique } from './raid.js';
+import {
+  criticite,
+  filtrerElements,
+  LIBELLES_STATUT,
+  LIBELLES_TYPE,
+  listePorteurs,
+  NOTES,
+  STATUTS,
+  TYPES,
+  texteHistorique,
+} from './raid.js';
 
 export const MESSAGE_REGISTRE_VIDE = 'Aucun élément dans le registre';
 export const MESSAGE_AUCUN_ELEMENT = 'Aucun élément ne correspond aux filtres';
@@ -39,8 +49,13 @@ export function creerRegistreRaid({ onValider, onClore }) {
     porteur: saisie('porteur', 'text'),
     echeance: saisie('echeance', 'date'),
     statut: liste('statut', STATUTS.map((statut) => [statut, LIBELLES_STATUT[statut]])),
+    // « — » (valeur '') : pas encore évalué. La logique décide si c'est permis.
+    probabilite: liste('probabilite', [['', '—'], ...NOTES.map((note) => [String(note), String(note)])]),
+    impact: liste('impact', [['', '—'], ...NOTES.map((note) => [String(note), String(note)])]),
   };
   const ligneStatut = ligne(champs.statut, 'Statut');
+  // Obligatoires à la création d'un risque ; un risque saisi avant leur arrivée peut rester sans.
+  const lignesEvaluation = [ligne(champs.probabilite, 'Probabilité *'), ligne(champs.impact, 'Impact *')];
 
   const erreurs = element('div', 'erreurs-raid');
   erreurs.setAttribute('role', 'alert');
@@ -59,6 +74,7 @@ export function creerRegistreRaid({ onValider, onClore }) {
     ligne(champs.intitule, 'Intitulé *'),
     ligne(champs.porteur, 'Porteur'),
     ligne(champs.echeance, 'Échéance'),
+    ...lignesEvaluation,
     ligneStatut,
     erreurs,
     actions,
@@ -75,6 +91,13 @@ export function creerRegistreRaid({ onValider, onClore }) {
     afficherListe();
   });
 
+  // Probabilité et impact ne concernent que les risques : les deux champs suivent le type choisi.
+  champs.type.addEventListener('change', () => montrerEvaluation());
+
+  function montrerEvaluation() {
+    for (const ligneEvaluation of lignesEvaluation) ligneEvaluation.hidden = champs.type.value !== 'risque';
+  }
+
   formulaire.addEventListener('submit', (evenement) => {
     evenement.preventDefault(); // sinon le navigateur rechargerait la page
     onValider(lire(), idEnModification);
@@ -88,6 +111,8 @@ export function creerRegistreRaid({ onValider, onClore }) {
       porteur: champs.porteur.value,
       echeance: champs.echeance.value || null,
       statut: champs.statut.value,
+      probabilite: champs.probabilite.value,
+      impact: champs.impact.value,
     };
   }
 
@@ -97,6 +122,9 @@ export function creerRegistreRaid({ onValider, onClore }) {
     champs.porteur.value = el.porteur;
     champs.echeance.value = el.echeance ?? '';
     champs.statut.value = el.statut;
+    champs.probabilite.value = el.probabilite == null ? '' : String(el.probabilite);
+    champs.impact.value = el.impact == null ? '' : String(el.impact);
+    montrerEvaluation();
   }
 
   function afficherErreurs(messages) {
@@ -189,6 +217,7 @@ function carteElement(el, { onModifier, onClore }) {
   );
   if (el.porteur) carte.append(element('p', 'element-raid-porteur', `Porteur : ${el.porteur}`));
   if (el.echeance) carte.append(element('p', 'element-raid-echeance', `Échéance : ${formaterDate(el.echeance)}`));
+  if (el.type === 'risque') carte.append(element('p', 'element-raid-criticite', texteEvaluation(el)));
   carte.append(element('p', 'element-raid-source', `Source : ${el.source}`));
 
   const historique = element('ul', 'element-raid-historique');
@@ -200,6 +229,13 @@ function carteElement(el, { onModifier, onClore }) {
   if (el.statut !== 'clos') boutons.append(bouton('Clore', 'bouton-clore', el, onClore));
   carte.append(boutons);
   return carte;
+}
+
+// 'Probabilité 3 · Impact 4 · Criticité : Moyenne', ou 'Criticité : Non évaluée' pour un risque sans évaluation.
+function texteEvaluation(risque) {
+  const libelle = `Criticité : ${criticite(risque)}`;
+  if (risque.probabilite == null || risque.impact == null) return libelle;
+  return `Probabilité ${risque.probabilite} · Impact ${risque.impact} · ${libelle}`;
 }
 
 // L'aria-label (« Clore ACT-1 ») dit aux lecteurs d'écran quel élément est visé.

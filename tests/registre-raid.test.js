@@ -77,6 +77,8 @@ describe('registre vide', () => {
       ['raid-intitule', 'Intitulé *'],
       ['raid-porteur', 'Porteur'],
       ['raid-echeance', 'Échéance'],
+      ['raid-probabilite', 'Probabilité *'],
+      ['raid-impact', 'Impact *'],
       ['raid-statut', 'Statut'],
     ]);
   });
@@ -434,5 +436,100 @@ describe('filtres du registre', () => {
 
     expect([filtre('type').value, filtre('porteur').value, filtre('statut').value]).toEqual(['', '', '']);
     expect(idsAffiches()).toEqual(['ACT-1']);
+  });
+});
+
+describe('probabilité et impact', () => {
+  const risqueEvalue = { ...risqueClos, id: 'RSK-2', statut: 'ouvert', probabilite: 3, impact: 4 };
+  const ligneDe = (nom) => champ(nom).closest('.champ-raid');
+  const champsVisibles = () => [ligneDe('probabilite').hidden, ligneDe('impact').hidden].map((cache) => !cache);
+
+  // « change » : ce que le navigateur déclenche quand l'utilisateur choisit un type.
+  function choisirType(type) {
+    champ('type').value = type;
+    champ('type').dispatchEvent(new Event('change'));
+  }
+
+  function modifier(el) {
+    panneau.ouvrir([el]);
+    document.querySelector(`.bouton-modifier-element[aria-label="Modifier ${el.id}"]`).click();
+  }
+
+  test('en ajout, les deux champs n’apparaissent qu’une fois le type Risque choisi', () => {
+    panneau.ouvrir([]);
+    expect(champsVisibles()).toEqual([false, false]);
+
+    choisirType('risque');
+    expect(champsVisibles()).toEqual([true, true]);
+
+    choisirType('action');
+    expect(champsVisibles()).toEqual([false, false]);
+  });
+
+  test('chaque champ propose « — » puis 1 à 5', () => {
+    panneau.ouvrir([]);
+
+    expect(textes('#raid-probabilite option')).toEqual(['—', '1', '2', '3', '4', '5']);
+    expect(textes('#raid-impact option')).toEqual(['—', '1', '2', '3', '4', '5']);
+  });
+
+  test('« Ajouter » transmet la probabilité et l’impact choisis', () => {
+    panneau.ouvrir([]);
+    choisirType('risque');
+    remplir({ intitule: 'Retard fournisseur', probabilite: '3', impact: '5' });
+
+    boutonValider().click();
+
+    expect(onValider).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'risque', probabilite: '3', impact: '5' }),
+      null,
+    );
+  });
+
+  test('un risque évalué affiche sa probabilité, son impact et le libellé de sa criticité', () => {
+    panneau.ouvrir([risqueEvalue]);
+
+    expect(texte('.element-raid-criticite')).toBe('Probabilité 3 · Impact 4 · Criticité : Moyenne');
+  });
+
+  test('un risque saisi avant cette version affiche « Criticité : Non évaluée »', () => {
+    panneau.ouvrir([risqueClos]);
+
+    expect(texte('.element-raid-criticite')).toBe('Criticité : Non évaluée');
+  });
+
+  test('une action n’affiche ni probabilité, ni impact, ni criticité', () => {
+    panneau.ouvrir([action]);
+
+    expect(document.querySelector('.element-raid-criticite')).toBeNull();
+  });
+
+  test('« Modifier » un risque évalué montre les deux champs remplis', () => {
+    modifier(risqueEvalue);
+
+    expect(champsVisibles()).toEqual([true, true]);
+    expect([champ('probabilite').value, champ('impact').value]).toEqual(['3', '4']);
+  });
+
+  test('« Modifier » un risque non évalué montre les deux champs sur « — »', () => {
+    modifier(risqueClos);
+
+    expect(champsVisibles()).toEqual([true, true]);
+    expect([champ('probabilite').value, champ('impact').value]).toEqual(['', '']);
+  });
+
+  test('« Modifier » une action cache les deux champs', () => {
+    modifier(action);
+
+    expect(champsVisibles()).toEqual([false, false]);
+  });
+
+  test('« Annuler » après la modification d’un risque vide et cache les deux champs', () => {
+    modifier(risqueEvalue);
+
+    boutonAnnuler().click();
+
+    expect(champsVisibles()).toEqual([false, false]);
+    expect([champ('probabilite').value, champ('impact').value]).toEqual(['', '']);
   });
 });
