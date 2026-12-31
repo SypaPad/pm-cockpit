@@ -2,7 +2,7 @@
 // les projets, les registres et les réglages ne sont jamais lus ni réécrits ici.
 import { estVraieDate, motifDeForme } from './verifier-reponse.js';
 
-const CLE = 'pm-cockpit.comptes-rendus';
+export const CLE = 'pm-cockpit.comptes-rendus';
 
 // comptesRendus = { [id du projet]: [compte rendu, …] }
 export function enregistrerComptesRendus(comptesRendus) {
@@ -21,7 +21,7 @@ export function chargerComptesRendus() {
 
   const comptesRendus = {};
   for (const [idProjet, liste] of Object.entries(donnees)) {
-    if (Array.isArray(liste)) comptesRendus[idProjet] = liste.filter(estLisible);
+    if (Array.isArray(liste)) comptesRendus[idProjet] = liste.filter(estCompteRenduLisible);
   }
   return comptesRendus;
 }
@@ -30,7 +30,7 @@ function estObjet(valeur) {
   return typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
 }
 
-function estLisible(compteRendu) {
+export function estCompteRenduLisible(compteRendu) {
   if (!estObjet(compteRendu)) return false;
   const { id, date, texte, propositions } = compteRendu;
   return (

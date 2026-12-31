@@ -14,6 +14,7 @@ import { calculerCout } from './cout-ia.js';
 import { creerEcranCompteRendu, MESSAGE_SANS_CLE } from './ecran-compte-rendu.js';
 import { creerEcranReglages } from './ecran-reglages.js';
 import { creerFormulaire, MESSAGE_STOCKAGE } from './formulaire.js';
+import { creerPanneauSauvegarde, telecharger } from './panneau-sauvegarde.js';
 import { afficherPortefeuille, MESSAGE_AUCUN_RESULTAT, MESSAGE_VIDE } from './portefeuille.js';
 import { ajouterProjet, dateDuJour, modifierProjet, supprimerProjet } from './projets.js';
 import { construireRequete, validerCompteRendu } from './prompt-ia.js';
@@ -27,10 +28,12 @@ import {
   supprimerRegistre,
 } from './raid.js';
 import { creerRegistreRaid } from './registre-raid.js';
+import { compter, construireExport, lireSauvegarde } from './sauvegarde.js';
 import { charger, enregistrer } from './stockage.js';
 import { chargerComptesRendus, enregistrerComptesRendus } from './stockage-comptes-rendus.js';
 import { chargerRegistres, enregistrerRegistres } from './stockage-raid.js';
 import { chargerReglages, effacerCle, enregistrerCle, enregistrerModele } from './stockage-reglages.js';
+import { remplacerTout } from './stockage-sauvegarde.js';
 import { filtrerProjets, listePms, trierProjets } from './tri-filtres.js';
 import { verifierReponse } from './verifier-reponse.js';
 
@@ -45,6 +48,8 @@ export function demarrerApplication(racine) {
   let comptesRendus = chargerComptesRendus(); // { [id du projet]: [compte rendu, …] }
   let idProjetRaid = null; // projet dont le registre est ouvert ; null = aucun
   let idProjetCompteRendu = null; // projet dont la zone « Compte rendu » est ouverte ; null = aucune
+  let importEnAttente = null; // données d'un fichier contrôlé, tant que l'utilisateur n'a pas confirmé
+  let nombreImports = 0; // change à chaque import : une analyse lancée avant est ignorée à son retour
   const ecransCompteRendu = new Map(); // id du projet → sa zone, créée à la première ouverture
 
   const formulaire = creerFormulaire({ onValider: valider, onAnnuler: passerEnAjout });
@@ -73,6 +78,16 @@ export function demarrerApplication(racine) {
       boutonReglages.focus();
     },
   });
+  const panneauSauvegarde = creerPanneauSauvegarde({
+    onExporter: exporter,
+    onFichier: preparerImport,
+    onConfirmer: confirmerImport,
+    onAnnuler: () => {
+      oublierImport();
+      panneauSauvegarde.placerFocus();
+    },
+  });
+  ecranReglages.element.append(panneauSauvegarde.element);
   racine.append(ecranPortefeuille, ecranReglages.element);
 
   montrerReglages(false);
@@ -89,6 +104,49 @@ export function demarrerApplication(racine) {
     ecranPortefeuille.hidden = visible;
     ecranReglages.element.hidden = !visible;
     afficherReglages(); // vide aussi une clé tapée mais pas enregistrée
+    oublierImport();
+  }
+
+  function exporter() {
+    const date = dateDuJour();
+    const contenu = construireExport({ projets, registres, comptesRendus }, date);
+    telecharger(`pm-cockpit-${date}.json`, JSON.stringify(contenu, null, 2));
+  }
+
+  // Le fichier est contrôlé et résumé ; rien n'est écrit avant confirmerImport().
+  function preparerImport(texte) {
+    oublierImport();
+    const { donnees, erreur } = lireSauvegarde(texte);
+    if (erreur) return panneauSauvegarde.afficherErreur(erreur);
+    importEnAttente = donnees;
+    panneauSauvegarde.demanderConfirmation(compter({ projets, registres, comptesRendus }), compter(donnees));
+  }
+
+  function oublierImport() {
+    importEnAttente = null;
+    panneauSauvegarde.reinitialiser();
+  }
+
+  // Le seul endroit où un import remplace les données : d'abord le stockage, puis la mémoire.
+  function confirmerImport() {
+    if (importEnAttente === null) return;
+    const donnees = importEnAttente;
+    oublierImport();
+    try {
+      remplacerTout(donnees);
+    } catch {
+      panneauSauvegarde.afficherErreur(MESSAGE_STOCKAGE);
+      return;
+    }
+    ({ projets, registres, comptesRendus } = donnees);
+    ecartes = 0;
+    nombreImports += 1;
+    idProjetRaid = null;
+    idProjetCompteRendu = null;
+    ecransCompteRendu.clear();
+    passerEnAjout();
+    afficher();
+    panneauSauvegarde.afficherImporte();
   }
 
   // La clé elle-même n'est pas transmise à l'écran.
@@ -261,8 +319,10 @@ export function demarrerApplication(racine) {
     if (cle === null) return ecran.afficherErreurs([MESSAGE_SANS_CLE], { reglages: true });
 
     ecran.demarrer();
+    const importsAuDepart = nombreImports;
     const corps = construireRequete({ modele, texte, date, elements: registreDuProjet(registres, idProjet) });
     const { reponse, erreur } = await appelerIA({ cle, corps });
+    if (nombreImports !== importsAuDepart) return; // données remplacées pendant l'appel, même si l'id existe encore
     if (!projets.some((projet) => projet.id === idProjet)) return; // projet supprimé pendant l'appel
     if (erreur) return ecran.terminer({ erreur });
 

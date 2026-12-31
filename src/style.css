@@ -161,6 +161,7 @@ select:disabled {
 .erreurs p,
 .erreurs-raid p,
 .erreurs-reglages p,
+.erreurs-sauvegarde:not(:empty),
 .erreurs-compte-rendu p,
 .erreurs-proposition p {
   margin: 0;
@@ -193,6 +194,7 @@ button:hover {
 .bouton-valider,
 .bouton-valider-raid,
 .bouton-enregistrer-cle,
+.bouton-exporter,
 .bouton-analyser,
 .bouton-accepter {
   background: var(--couleur-primaire);
@@ -203,6 +205,7 @@ button:hover {
 .bouton-valider:hover,
 .bouton-valider-raid:hover,
 .bouton-enregistrer-cle:hover,
+.bouton-exporter:hover,
 .bouton-accepter:hover,
 .bouton-analyser:hover:enabled {
   background: var(--couleur-primaire-fonce);
@@ -210,13 +213,15 @@ button:hover {
 }
 
 .bouton-supprimer,
-.bouton-effacer-cle {
+.bouton-effacer-cle,
+.bouton-confirmer-import {
   color: var(--couleur-danger);
   border-color: var(--couleur-danger);
 }
 
 .bouton-supprimer:hover,
-.bouton-effacer-cle:hover {
+.bouton-effacer-cle:hover,
+.bouton-confirmer-import:hover {
   background: var(--couleur-danger);
   color: var(--couleur-surface);
 }
@@ -290,6 +295,28 @@ button:hover {
 .etat-cle {
   margin: 0;
   font-weight: 600;
+}
+
+.sauvegarde {
+  display: grid;
+  gap: var(--espace-3);
+  padding-top: var(--espace-4);
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.sauvegarde-titre,
+.etat-sauvegarde,
+.erreurs-sauvegarde,
+.resume-import {
+  margin: 0;
+}
+
+.confirmation-import {
+  display: grid;
+  gap: var(--espace-3);
+  padding: var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
 }
 
 /* ==========================================================================

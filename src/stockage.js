@@ -2,7 +2,7 @@
 // (un petit espace de stockage propre au site, qui survit au rechargement de la page).
 import { validerProjet } from './projets.js';
 
-const CLE = 'pm-cockpit.projets';
+export const CLE = 'pm-cockpit.projets';
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export function enregistrer(projets) {
@@ -26,7 +26,7 @@ export function charger() {
 }
 
 // Contrôle strict : rien n'est corrigé en silence, un projet douteux est écarté.
-function estProjetLisible(projet) {
+export function estProjetLisible(projet) {
   if (typeof projet !== 'object' || projet === null || Array.isArray(projet)) return false;
   if (typeof projet.id !== 'string' || projet.id === '') return false;
   if (typeof projet.titre !== 'string' || typeof projet.pm !== 'string') return false;
