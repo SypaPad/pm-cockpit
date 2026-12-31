@@ -161,7 +161,8 @@ select:disabled {
 .erreurs p,
 .erreurs-raid p,
 .erreurs-reglages p,
-.erreurs-compte-rendu p {
+.erreurs-compte-rendu p,
+.erreurs-proposition p {
   margin: 0;
   color: var(--couleur-danger);
   font-weight: 600;
@@ -192,7 +193,8 @@ button:hover {
 .bouton-valider,
 .bouton-valider-raid,
 .bouton-enregistrer-cle,
-.bouton-analyser {
+.bouton-analyser,
+.bouton-accepter {
   background: var(--couleur-primaire);
   border-color: var(--couleur-primaire);
   color: var(--couleur-surface);
@@ -201,6 +203,7 @@ button:hover {
 .bouton-valider:hover,
 .bouton-valider-raid:hover,
 .bouton-enregistrer-cle:hover,
+.bouton-accepter:hover,
 .bouton-analyser:hover:enabled {
   background: var(--couleur-primaire-fonce);
   border-color: var(--couleur-primaire-fonce);
@@ -461,7 +464,7 @@ button:hover {
 }
 
 /* ==========================================================================
-   Compte rendu : saisie, puis propositions de l'IA en lecture seule
+   Compte rendu : saisie, puis comptes rendus gardés et propositions de l'IA
    ========================================================================== */
 .compte-rendu {
   margin-top: var(--espace-3);
@@ -533,6 +536,52 @@ textarea {
 .proposition-extrait {
   font-style: italic;
   color: var(--couleur-texte-discret);
+}
+
+.proposition:focus {
+  outline: 2px solid var(--couleur-focus);
+}
+
+.proposition-traitement,
+.proposition-correction,
+.proposition-evaluation {
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.proposition-traitement {
+  margin-top: var(--espace-3);
+}
+
+.proposition-correction input[type="text"] {
+  justify-self: stretch;
+}
+
+.proposition-evaluation {
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+}
+
+.proposition-sort {
+  font-weight: 600;
+}
+
+.compte-rendu-garde {
+  padding: var(--espace-3) 0;
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.compte-rendu-garde > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.compte-rendu-texte {
+  margin: var(--espace-2) 0 var(--espace-3);
+}
+
+.compte-rendu-texte p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================================================

@@ -1,16 +1,19 @@
-// Zone « Compte rendu » d'un projet : saisie, attente, puis propositions en lecture seule et coût.
+// Zone « Compte rendu » d'un projet : saisie, attente, coût, puis les comptes rendus gardés et leurs propositions.
 // Une zone par projet : la saisie et le résultat restent attachés au bon projet.
 // Le texte est toujours posé avec textContent : du HTML dans un compte rendu ou une réponse reste du texte.
+import { creerCarteProposition } from './carte-proposition.js';
 import { resumerCout } from './cout-ia.js';
 import { formaterDate } from './projets.js';
-import { LIBELLES_STATUT, LIBELLES_TYPE } from './raid.js';
 
 export const MESSAGE_SANS_CLE = 'Aucune clé API enregistrée : l’ajouter dans les Réglages avant de lancer une analyse.';
 export const MESSAGE_ATTENTE = 'Analyse en cours…';
 export const MESSAGE_AUCUNE_PROPOSITION = 'Aucune proposition';
+export const MESSAGE_NON_GARDE =
+  'Ce compte rendu n’a pas pu être enregistré : il disparaîtra au prochain chargement de la page.';
 
 // onAnalyser({ texte, date }) : bouton « Analyser » ; onReglages() : bouton « Ouvrir les réglages ».
-export function creerEcranCompteRendu({ onAnalyser, onReglages }) {
+// onAccepter(idCompteRendu, position, corrections), onRejeter(idCompteRendu, position) : renvoient les messages d'erreur.
+export function creerEcranCompteRendu({ onAnalyser, onReglages, onAccepter, onRejeter }) {
   const panneau = element('section', 'compte-rendu');
 
   const champDate = document.createElement('input');
@@ -45,6 +48,7 @@ export function creerEcranCompteRendu({ onAnalyser, onReglages }) {
   );
   panneau.append(element('h3', 'compte-rendu-titre', 'Compte rendu'), formulaire, etat, cout, resultat);
 
+  const blocs = new Map(); // id du compte rendu → son bloc à l'écran
   let enCours = false;
   formulaire.addEventListener('submit', (evenement) => {
     evenement.preventDefault();
@@ -68,57 +72,77 @@ export function creerEcranCompteRendu({ onAnalyser, onReglages }) {
     element: panneau,
     afficherErreurs,
 
-    // Début d'un appel : le résultat précédent disparaît, la saisie reste.
+    // Début d'un appel : la saisie et les comptes rendus déjà gardés restent.
     demarrer() {
       afficherErreurs([]);
       cout.textContent = '';
-      resultat.replaceChildren();
       changerEtat(true);
     },
 
-    // Fin d'un appel. analyse : { propositions, refusees, erreur, cout } ;
-    // elements : le registre, pour montrer l'intitulé des éléments visés.
-    terminer(analyse, elements) {
+    // Fin d'un appel. bilan : { erreur, cout, vide, garde } ; vide = aucune proposition reçue ;
+    // garde = le compte rendu est enregistré, la saisie peut donc être vidée.
+    terminer(bilan) {
       changerEtat(false);
-      if (analyse.cout) cout.textContent = resumerCout(analyse.cout);
-      if (analyse.erreur) {
-        afficherErreurs([analyse.erreur]);
-        return;
+      if (bilan.cout) cout.textContent = resumerCout(bilan.cout);
+      if (bilan.erreur) return afficherErreurs([bilan.erreur]);
+      if (bilan.vide) etat.textContent = MESSAGE_AUCUNE_PROPOSITION;
+      if (bilan.garde) formulaire.reset();
+      else afficherErreurs([MESSAGE_NON_GARDE]);
+    },
+
+    // comptesRendus : déjà triés ; elements : le registre, pour montrer les éléments visés.
+    // Les blocs déjà affichés sont réutilisés : une correction en cours n'est pas perdue.
+    afficher(comptesRendus, elements) {
+      for (const compteRendu of comptesRendus) {
+        if (!blocs.has(compteRendu.id)) blocs.set(compteRendu.id, creerBloc(compteRendu, { onAccepter, onRejeter }));
+        blocs.get(compteRendu.id).afficher(compteRendu, elements);
       }
-      const { propositions, refusees } = analyse;
-      if (propositions.length + refusees.length === 0) etat.textContent = MESSAGE_AUCUNE_PROPOSITION;
-      if (propositions.length > 0) {
-        resultat.append(titre('Propositions'), liste(propositions.map((p) => carteProposition(p, elements))));
-      }
-      if (refusees.length > 0) {
-        resultat.append(titre('Refusées par le contrôle'), liste(refusees.map(carteRefusee)));
-      }
+      resultat.replaceChildren(...comptesRendus.map(({ id }) => blocs.get(id).element));
     },
   };
 }
 
-function carteProposition(proposition, elements) {
-  const { operation, id, type, intitule, porteur, echeance, statut, extrait } = proposition;
-  const vise = elements.find((candidat) => candidat.id === id);
-  const entetes = {
-    creer: `Créer · ${LIBELLES_TYPE[type]}`,
-    mettre_a_jour: `Mettre à jour ${id} · ${vise?.intitule}`,
-    clore: `Clore ${id} · ${vise?.intitule}`,
-  };
+// Un compte rendu gardé, repliable ; ouvert au départ s'il reste des propositions à traiter.
+function creerBloc(compteRendu, { onAccepter, onRejeter }) {
+  const bloc = element('details', 'compte-rendu-garde');
+  bloc.open = nombreEnAttente(compteRendu) > 0;
+  const entete = element('summary', '');
+  const texte = element('details', 'compte-rendu-texte');
+  texte.append(element('summary', '', 'Texte du compte rendu'), element('p', '', compteRendu.texte));
+  bloc.append(entete, texte);
 
-  const carte = element('li', 'proposition');
-  carte.append(element('p', 'proposition-entete', entetes[operation]));
-  const valeurs = [
-    ['Intitulé', intitule],
-    ['Porteur', porteur],
-    ['Échéance', echeance && formaterDate(echeance)],
-    ['Statut', statut && LIBELLES_STATUT[statut]],
-  ];
-  for (const [libelle, valeur] of valeurs) {
-    if (valeur) carte.append(element('p', '', `${libelle} : ${valeur}`));
-  }
-  carte.append(element('p', 'proposition-extrait', `« ${extrait} »`));
-  return carte;
+  const cartes = []; // [position dans le compte rendu, carte]
+  const refusees = [];
+  compteRendu.propositions.forEach((entree, position) => {
+    if (entree.sort === 'refusee') return refusees.push(carteRefusee(entree));
+    const carte = creerCarteProposition({
+      cle: `${compteRendu.id}-${position}`,
+      proposition: entree.proposition,
+      onAccepter: (corrections) => onAccepter(compteRendu.id, position, corrections),
+      onRejeter: () => onRejeter(compteRendu.id, position),
+    });
+    cartes.push([position, carte]);
+  });
+  if (cartes.length > 0) bloc.append(titre('Propositions'), liste(cartes.map(([, carte]) => carte.element)));
+  if (refusees.length > 0) bloc.append(titre('Refusées par le contrôle'), liste(refusees));
+
+  return {
+    element: bloc,
+    afficher(aJour, elements) {
+      entete.textContent = resumer(aJour);
+      for (const [position, carte] of cartes) carte.afficher(aJour.propositions[position], elements);
+    },
+  };
+}
+
+const nombreEnAttente = ({ propositions }) => propositions.filter(({ sort }) => sort === 'en-attente').length;
+
+// 'Compte rendu du 05/01/2027 · 4 propositions, 2 en attente'
+function resumer(compteRendu) {
+  const total = compteRendu.propositions.length;
+  const attente = nombreEnAttente(compteRendu);
+  const propositions = total === 0 ? 'aucune proposition' : `${total} proposition${total > 1 ? 's' : ''}`;
+  return `Compte rendu du ${formaterDate(compteRendu.date)} · ${propositions}${attente > 0 ? `, ${attente} en attente` : ''}`;
 }
 
 // La proposition refusée peut avoir n'importe quelle forme : on n'en montre que des textes.

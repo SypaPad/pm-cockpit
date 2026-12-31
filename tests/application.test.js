@@ -238,7 +238,7 @@ describe('suppression', () => {
 
     cliquerSupprimer('Migration CRM');
 
-    expect(confirmation).toHaveBeenCalledWith('Supprimer le projet « Migration CRM » et son registre RAID ?');
+    expect(confirmation).toHaveBeenCalledWith('Supprimer le projet « Migration CRM », son registre RAID et ses comptes rendus ?');
     expect(titresAffiches()).toEqual(['Migration CRM']);
     expect(stockes()).toEqual(avant);
   });
@@ -723,7 +723,7 @@ describe('registre RAID', () => {
 
     cliquerSupprimer('Migration CRM');
 
-    expect(confirmation).toHaveBeenCalledWith('Supprimer le projet « Migration CRM » et son registre RAID ?');
+    expect(confirmation).toHaveBeenCalledWith('Supprimer le projet « Migration CRM », son registre RAID et ses comptes rendus ?');
     expect(Object.keys(registresStockes())).toEqual([idIntranet]);
     expect(registresStockes()[idCrm]).toBeUndefined();
     expect(document.querySelector('.registre-raid')).toBeNull();

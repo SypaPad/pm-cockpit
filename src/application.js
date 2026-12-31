@@ -1,7 +1,15 @@
 // Chef d'orchestre de la page : garde la liste des projets et les registres RAID en mémoire, relie
 // les formulaires, les règles métier (projets.js, raid.js), le stockage et l'affichage.
 import { appelerIA } from './appel-ia.js';
+import { accepterProposition } from './accepter-proposition.js';
 import { creerBarreFiltres } from './barre-filtres.js';
+import {
+  ajouterCompteRendu,
+  changerSort,
+  comptesRendusDuProjet,
+  entreeEnAttente,
+  trierComptesRendus,
+} from './comptes-rendus.js';
 import { calculerCout } from './cout-ia.js';
 import { creerEcranCompteRendu, MESSAGE_SANS_CLE } from './ecran-compte-rendu.js';
 import { creerEcranReglages } from './ecran-reglages.js';
@@ -20,10 +28,13 @@ import {
 } from './raid.js';
 import { creerRegistreRaid } from './registre-raid.js';
 import { charger, enregistrer } from './stockage.js';
+import { chargerComptesRendus, enregistrerComptesRendus } from './stockage-comptes-rendus.js';
 import { chargerRegistres, enregistrerRegistres } from './stockage-raid.js';
 import { chargerReglages, effacerCle, enregistrerCle, enregistrerModele } from './stockage-reglages.js';
 import { filtrerProjets, listePms, trierProjets } from './tri-filtres.js';
 import { verifierReponse } from './verifier-reponse.js';
+
+const MESSAGE_DEJA_TRAITEE = 'Cette proposition a déjà été traitée.';
 
 export function demarrerApplication(racine) {
   const charge = charger();
@@ -31,6 +42,7 @@ export function demarrerApplication(racine) {
   let ecartes = charge.ecartes;
   let idEnModification = null; // null = mode ajout
   let registres = chargerRegistres(); // { [id du projet]: [élément RAID, …] }
+  let comptesRendus = chargerComptesRendus(); // { [id du projet]: [compte rendu, …] }
   let idProjetRaid = null; // projet dont le registre est ouvert ; null = aucun
   let idProjetCompteRendu = null; // projet dont la zone « Compte rendu » est ouverte ; null = aucune
   const ecransCompteRendu = new Map(); // id du projet → sa zone, créée à la première ouverture
@@ -144,10 +156,11 @@ export function demarrerApplication(racine) {
 
   function supprimer(projet) {
     // confirm() ouvre la boîte « OK / Annuler » du navigateur et renvoie true si on clique OK.
-    if (!window.confirm(`Supprimer le projet « ${projet.titre} » et son registre RAID ?`)) return;
+    if (!window.confirm(`Supprimer le projet « ${projet.titre} », son registre RAID et ses comptes rendus ?`)) return;
 
     if (!appliquer(supprimerProjet(projets, projet.id))) return;
     supprimerRegistreDuProjet(projet.id);
+    supprimerComptesRendusDuProjet(projet.id);
     // Le formulaire ne doit pas rester sur un projet qui n'existe plus.
     if (idEnModification === projet.id) passerEnAjout();
     if (idProjetRaid === projet.id) idProjetRaid = null;
@@ -165,6 +178,18 @@ export function demarrerApplication(racine) {
       enregistrerRegistres(registres);
     } catch {
       // rien à faire : voir le commentaire ci-dessus
+    }
+  }
+
+  // Même principe : en cas d'échec, des comptes rendus orphelins et sans effet restent dans le stockage.
+  function supprimerComptesRendusDuProjet(idProjet) {
+    if (!Object.hasOwn(comptesRendus, idProjet)) return;
+    const { [idProjet]: _supprimes, ...reste } = comptesRendus;
+    comptesRendus = reste;
+    try {
+      enregistrerComptesRendus(comptesRendus);
+    } catch {
+      // rien à faire
     }
   }
 
@@ -213,14 +238,22 @@ export function demarrerApplication(racine) {
         const ecran = creerEcranCompteRendu({
           onAnalyser: (saisie) => analyser(projet.id, ecran, saisie),
           onReglages: ouvrirReglages,
+          onAccepter: (idCompteRendu, position, corrections) => accepter(projet.id, idCompteRendu, position, corrections),
+          onRejeter: (idCompteRendu, position) => rejeter(projet.id, idCompteRendu, position),
         });
         ecransCompteRendu.set(projet.id, ecran);
       }
+      afficherComptesRendus(projet.id); // le registre a pu changer depuis la dernière ouverture
     }
     afficher();
   }
 
-  // Un appel payant à l'IA. Rien n'est écrit dans le registre : les propositions sont seulement montrées.
+  function afficherComptesRendus(idProjet) {
+    const liste = trierComptesRendus(comptesRendusDuProjet(comptesRendus, idProjet));
+    ecransCompteRendu.get(idProjet).afficher(liste, registreDuProjet(registres, idProjet));
+  }
+
+  // Un appel payant à l'IA. Rien n'est écrit dans le registre : le compte rendu est gardé, ses propositions attendent.
   async function analyser(idProjet, ecran, { texte, date }) {
     const erreurs = validerCompteRendu({ texte, date });
     if (erreurs.length > 0) return ecran.afficherErreurs(erreurs);
@@ -230,13 +263,80 @@ export function demarrerApplication(racine) {
     ecran.demarrer();
     const corps = construireRequete({ modele, texte, date, elements: registreDuProjet(registres, idProjet) });
     const { reponse, erreur } = await appelerIA({ cle, corps });
+    if (!projets.some((projet) => projet.id === idProjet)) return; // projet supprimé pendant l'appel
+    if (erreur) return ecran.terminer({ erreur });
+
+    const cout = calculerCout(modele, reponse?.usage);
     // Le registre est relu ici : il a pu changer pendant l'appel.
-    const elements = registreDuProjet(registres, idProjet);
-    if (erreur) {
-      ecran.terminer({ erreur }, elements);
-    } else {
-      ecran.terminer({ ...verifierReponse(reponse, elements), cout: calculerCout(modele, reponse?.usage) }, elements);
+    const analyse = verifierReponse(reponse, registreDuProjet(registres, idProjet));
+    if (analyse.erreur) return ecran.terminer({ erreur: analyse.erreur, cout });
+
+    const liste = ajouterCompteRendu(comptesRendusDuProjet(comptesRendus, idProjet), { date, texte, ...analyse });
+    comptesRendus = { ...comptesRendus, [idProjet]: liste };
+    // L'analyse est déjà payée : même si l'écriture échoue, elle reste en mémoire et à l'écran.
+    let garde = true;
+    try {
+      enregistrerComptesRendus(comptesRendus);
+    } catch {
+      garde = false;
     }
+    ecran.terminer({ cout, vide: liste.at(-1).propositions.length === 0, garde });
+    afficherComptesRendus(idProjet);
+  }
+
+  // Accord de l'utilisateur sur une proposition : écrit le registre, puis le sort de la proposition.
+  // Renvoie les messages d'erreur ; une liste vide veut dire que c'est fait.
+  function accepter(idProjet, idCompteRendu, position, corrections) {
+    const liste = comptesRendusDuProjet(comptesRendus, idProjet);
+    const entree = entreeEnAttente(liste, idCompteRendu, position);
+    if (!entree) return [MESSAGE_DEJA_TRAITEE];
+
+    const elements = registreDuProjet(registres, idProjet);
+    const resultat = accepterProposition(elements, entree.proposition, corrections);
+    if (resultat.erreurs.length > 0) return resultat.erreurs;
+
+    const { id: idElement, corrigee } = resultat;
+    const nouveauxRegistres = remplacerRegistre(registres, idProjet, resultat.elements);
+    const nouveauxComptesRendus = {
+      ...comptesRendus,
+      [idProjet]: changerSort(liste, idCompteRendu, position, { sort: 'acceptee', idElement, corrigee }),
+    };
+    try {
+      enregistrerRegistres(nouveauxRegistres);
+      enregistrerComptesRendus(nouveauxComptesRendus);
+    } catch {
+      retablirRegistres();
+      return [MESSAGE_STOCKAGE];
+    }
+    registres = nouveauxRegistres;
+    comptesRendus = nouveauxComptesRendus;
+    afficherComptesRendus(idProjet);
+    afficher(); // les indicateurs suivent le registre
+    return [];
+  }
+
+  // Les deux écritures vont ensemble : si la seconde échoue, la première est annulée. Sinon la proposition,
+  // toujours en attente, pourrait être acceptée une deuxième fois et créer un doublon.
+  function retablirRegistres() {
+    try {
+      enregistrerRegistres(registres);
+    } catch {
+      // le registre n'a pas pu être écrit du tout : l'ancien est toujours en place
+    }
+  }
+
+  function rejeter(idProjet, idCompteRendu, position) {
+    const suite = changerSort(comptesRendusDuProjet(comptesRendus, idProjet), idCompteRendu, position, { sort: 'rejetee' });
+    if (!suite) return [MESSAGE_DEJA_TRAITEE];
+    const nouveaux = { ...comptesRendus, [idProjet]: suite };
+    try {
+      enregistrerComptesRendus(nouveaux);
+    } catch {
+      return [MESSAGE_STOCKAGE];
+    }
+    comptesRendus = nouveaux;
+    afficherComptesRendus(idProjet);
+    return [];
   }
 
   function validerElementRaid(donnees, idElement) {

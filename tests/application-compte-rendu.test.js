@@ -145,7 +145,7 @@ describe('appel réussi', () => {
     expect(JSON.parse(corps.messages[0].content).registre.map((e) => e.id)).toEqual(['ACT-1']);
   });
 
-  test('propositions en lecture seule, coût affiché, registre inchangé', async () => {
+  test('propositions et coût affichés, registre inchangé', async () => {
     fetch.mockImplementation(async () => http(contenuApi([creation, miseAJour])));
     const avant = localStorage.getItem('pm-cockpit.raid');
     ouvrir('Projet A');
@@ -160,7 +160,6 @@ describe('appel réussi', () => {
     for (const attendu of ['Mettre à jour ACT-1', 'Valider le budget', '01/02/2027', miseAJour.extrait]) {
       expect(propositions[1]).toContain(attendu);
     }
-    expect(panneau().querySelectorAll('.proposition button, .proposition input')).toHaveLength(0);
     expect(dans('.cout').textContent).toContain('0,016');
     expect(localStorage.getItem('pm-cockpit.raid')).toBe(avant);
   });

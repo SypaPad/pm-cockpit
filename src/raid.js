@@ -17,6 +17,7 @@ export const STATUTS = ['ouvert', 'en-cours', 'clos'];
 export const LIBELLES_STATUT = { ouvert: 'Ouvert', 'en-cours': 'En cours', clos: 'Clos' };
 
 export const SOURCE_MANUELLE = 'saisie manuelle';
+export const SOURCE_IA = 'IA validée'; // proposé par l'IA, puis accepté par l'utilisateur
 
 // Seuils de criticité d'un risque (probabilité × impact) : le seul endroit où ils sont écrits.
 // Haute à partir de 15, Moyenne à partir de 8, Basse en dessous.
@@ -139,7 +140,7 @@ function enNombre(valeur) {
 
 // Renvoie { elements, erreurs } : en cas d'erreur, la liste est rendue telle quelle.
 // Un élément est toujours créé au statut Ouvert, quel que soit le statut reçu.
-export function ajouterElement(elements, donnees, aujourdHui = dateDuJour()) {
+export function ajouterElement(elements, donnees, aujourdHui = dateDuJour(), source = SOURCE_MANUELLE) {
   const element = { type: donnees.type ?? '', ...normaliser({ ...donnees, statut: 'ouvert' }) };
   const erreurs = validerElement(element, { creation: true });
   if (erreurs.length > 0) return { elements, erreurs };
@@ -147,7 +148,7 @@ export function ajouterElement(elements, donnees, aujourdHui = dateDuJour()) {
   const nouveau = {
     id: prochainId(elements, element.type),
     ...element,
-    source: SOURCE_MANUELLE,
+    source,
     historique: [{ date: aujourdHui, texte: 'créé' }],
   };
   return { elements: [...elements, nouveau], erreurs: [] };
