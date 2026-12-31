@@ -16,6 +16,8 @@ Propose ce qu'il faut créer, mettre à jour ou clore dans le registre :
 - Si le compte rendu parle d'un élément déjà présent dans le registre, reprends son id avec "mettre_a_jour" ou "clore" : ne crée pas de doublon.
 - Une même phrase peut justifier plusieurs propositions, sur des éléments différents. Si la situation d'un élément existant change, mets-le à jour même si son statut reste le même : son intitulé doit décrire la situation actuelle.
 - Propose "clore" pour une action réalisée, un risque levé, une décision en attente désormais prise ou un problème résolu.
+- Ne propose "clore" pour un risque que si la menace a disparu ou si une solution est acquise. Si une solution envisagée échoue, mets le risque à jour, sans créer un problème sur le même sujet.
+- Clos un problème dès que le fait signalé est résolu, même si ses conséquences durent : une conséquence qui dure est un autre élément.
 - Crée une décision déjà prise avec le statut "clos". Toute autre création a le statut "ouvert".
 - Une seule proposition par élément existant.
 - S'il n'y a rien à proposer, renvoie une liste vide.
