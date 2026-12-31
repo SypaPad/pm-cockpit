@@ -23,6 +23,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Tests de bout en bout : Chromium sans fenêtre, avec les bibliothèques système dont il a besoin.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
 
   deploiement:
     needs: tests

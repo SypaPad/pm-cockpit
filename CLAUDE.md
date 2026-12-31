@@ -27,7 +27,7 @@ Données fictives uniquement. Cadrage : https://claude.ai/artifact/96Ehk4NRSyKmK
 ## Pile technique
 - HTML, CSS et JavaScript pur (modules ES), sans framework ni build : premier exercice, un exemple complet et très simple pour découvrir les concepts.
 - Données en localStorage, export/import JSON, appel direct de l'API Anthropic par fetch, clé saisie dans le navigateur.
-- Tests Vitest + jsdom ; GitHub Actions lance les tests puis publie le dépôt sur GitHub Pages.
+- Tests Vitest + jsdom, et Playwright pour les parcours de bout en bout ; GitHub Actions lance les tests puis publie le dépôt sur GitHub Pages.
 
 ## Commandes utiles
 Prérequis : Node.js et npm (pour les tests) ; Python 3 (pour le serveur local). `npm` fonctionne une fois package.json créé avec le squelette.
@@ -35,3 +35,5 @@ Prérequis : Node.js et npm (pour les tests) ; Python 3 (pour le serveur local).
 - Lancer le site en local : `python3 -m http.server 8000`, puis ouvrir http://localhost:8000 (un serveur est nécessaire : les modules JavaScript ne se chargent pas en file://)
 - Lancer les tests une fois : `npm test` (exécute `vitest run`)
 - Relancer les tests à chaque modification : `npx vitest`
+- Installer le navigateur des tests de bout en bout (une fois, et après une mise à jour de Playwright) : `npx playwright install --only-shell chromium`
+- Lancer les tests de bout en bout (dossier `e2e/`, vrai navigateur, API simulée) : `npm run test:e2e`
