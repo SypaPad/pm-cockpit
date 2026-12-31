@@ -7,11 +7,14 @@ export function afficherAccueil(conteneur) {
   const titre = document.createElement('h1');
   titre.textContent = 'PM Cockpit';
 
+  const sousTitre = document.createElement('p');
+  sousTitre.textContent = 'Suivi de projets, risques et actions';
+
   const version = document.createElement('p');
   version.className = 'version';
   version.textContent = `Version ${VERSION}`;
 
   const entete = document.createElement('header');
-  entete.append(titre, version);
+  entete.append(titre, sousTitre, version);
   conteneur.replaceChildren(entete);
 }
