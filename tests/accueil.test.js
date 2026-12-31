@@ -12,17 +12,16 @@ test('la page d’accueil affiche le titre et la version', () => {
   afficherAccueil(app);
 
   expect(app.querySelector('h1').textContent).toBe('PM Cockpit');
-  expect(app.querySelector('.version').textContent).toBe('Version 0.9');
+  expect(app.querySelector('.version').textContent).toBe('Version 1.0.0');
 });
 
 // La version est écrite à trois endroits : ce test échoue si l'un d'eux est oublié lors d'une montée de version.
-// La page affiche MAJEUR.MINEUR (0.2), package.json porte MAJEUR.MINEUR.CORRECTIF (0.2.0).
+// Elle s'affiche en entier, MAJEUR.MINEUR.CORRECTIF : une correction (1.0.1) se distingue de la version qu'elle corrige.
 test('la version affichée correspond à celle de package.json et de package-lock.json', () => {
   const versionPaquet = lireJson('../package.json').version;
   const verrou = lireJson('../package-lock.json');
-  const [majeur, mineur] = versionPaquet.split('.');
 
-  expect(VERSION).toBe(`${majeur}.${mineur}`);
+  expect(VERSION).toBe(versionPaquet);
   expect(verrou.version).toBe(versionPaquet);
   expect(verrou.packages[''].version).toBe(versionPaquet);
 });
