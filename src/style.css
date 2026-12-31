@@ -111,6 +111,7 @@ h1 {
 .champ,
 .champ-raid,
 .champ-reglages,
+.champ-compte-rendu,
 .filtre,
 .filtre-raid {
   display: grid;
@@ -120,6 +121,7 @@ h1 {
 .champ label,
 .champ-raid label,
 .champ-reglages label,
+.champ-compte-rendu label,
 .filtre label,
 .filtre-raid label {
   font-size: var(--texte-petit);
@@ -127,7 +129,8 @@ h1 {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
   padding: var(--espace-2) var(--espace-3);
   border: 1px solid var(--couleur-bordure-champ);
@@ -137,7 +140,8 @@ select {
 }
 
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   border-color: var(--couleur-focus);
 }
 
@@ -156,7 +160,8 @@ select:disabled {
 
 .erreurs p,
 .erreurs-raid p,
-.erreurs-reglages p {
+.erreurs-reglages p,
+.erreurs-compte-rendu p {
   margin: 0;
   color: var(--couleur-danger);
   font-weight: 600;
@@ -186,7 +191,8 @@ button:hover {
 
 .bouton-valider,
 .bouton-valider-raid,
-.bouton-enregistrer-cle {
+.bouton-enregistrer-cle,
+.bouton-analyser {
   background: var(--couleur-primaire);
   border-color: var(--couleur-primaire);
   color: var(--couleur-surface);
@@ -194,7 +200,8 @@ button:hover {
 
 .bouton-valider:hover,
 .bouton-valider-raid:hover,
-.bouton-enregistrer-cle:hover {
+.bouton-enregistrer-cle:hover,
+.bouton-analyser:hover:enabled {
   background: var(--couleur-primaire-fonce);
   border-color: var(--couleur-primaire-fonce);
 }
@@ -454,6 +461,81 @@ button:hover {
 }
 
 /* ==========================================================================
+   Compte rendu : saisie, puis propositions de l'IA en lecture seule
+   ========================================================================== */
+.compte-rendu {
+  margin-top: var(--espace-3);
+  padding-top: var(--espace-3);
+  border-top: 1px solid var(--couleur-bordure);
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.formulaire-compte-rendu {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.champ-compte-rendu input {
+  justify-self: start;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.bouton-analyser:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.compte-rendu-titre,
+.propositions-titre {
+  margin: 0;
+  font-size: var(--texte-normal);
+}
+
+.etat-compte-rendu {
+  font-weight: 600;
+}
+
+.cout {
+  font-size: var(--texte-petit);
+  color: var(--couleur-texte-discret);
+}
+
+.propositions {
+  list-style: none;
+  padding: 0;
+  margin: var(--espace-2) 0 var(--espace-4);
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.proposition,
+.proposition-refusee {
+  padding: var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-left: 4px solid var(--couleur-primaire);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface-douce);
+  overflow-wrap: anywhere;
+}
+
+.proposition-refusee {
+  border-left-color: var(--couleur-danger);
+}
+
+.proposition-entete {
+  font-weight: 600;
+}
+
+.proposition-extrait {
+  font-style: italic;
+  color: var(--couleur-texte-discret);
+}
+
+/* ==========================================================================
    Écrans plus larges (on part du mobile, puis on élargit)
    ========================================================================== */
 @media (min-width: 768px) {
@@ -467,8 +549,9 @@ button:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* La carte dont le registre RAID est ouvert prend toute la largeur */
-  .projet:has(.registre-raid) {
+  /* La carte dont un panneau est ouvert prend toute la largeur */
+  .projet:has(.registre-raid),
+  .projet:has(.compte-rendu) {
     grid-column: 1 / -1;
   }
 }

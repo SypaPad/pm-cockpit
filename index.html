@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Ce que la page a le droit de charger et de contacter : ses propres fichiers et l'API Anthropic, rien d'autre.
+       Barrière contre le vol de la clé API si un script étranger s'exécutait dans la page. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.anthropic.com; form-action 'none'; base-uri 'none'">
   <title>PM Cockpit</title>
   <link rel="stylesheet" href="src/style.css">
 </head>
