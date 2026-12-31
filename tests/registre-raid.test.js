@@ -48,6 +48,8 @@ afterEach(() => {
 const champ = (nom) => document.getElementById(`raid-${nom}`);
 const texte = (selecteur, racine = document) => racine.querySelector(selecteur)?.textContent;
 const textes = (selecteur, racine = document) => [...racine.querySelectorAll(selecteur)].map((el) => el.textContent);
+// Réf., type et statut d'une ligne, réunis pour les comparer d'un coup.
+const enteteElement = (el) => ['id', 'type', 'statut'].map((nom) => el.querySelector(`.element-raid-${nom}`).textContent).join(' · ');
 const elementsAffiches = () => [...document.querySelectorAll('.element-raid')];
 const boutonValider = () => document.querySelector('.bouton-valider-raid');
 const boutonAnnuler = () => document.querySelector('.bouton-annuler-raid');
@@ -148,10 +150,10 @@ describe('liste des éléments', () => {
     const [carte] = elementsAffiches();
 
     expect(document.querySelector('.registre-vide')).toBeNull();
-    expect(texte('.element-raid-entete', carte)).toBe('ACT-1 · Action · En cours');
+    expect(enteteElement(carte)).toBe('ACT-1 · Action · En cours');
     expect(texte('.element-raid-intitule', carte)).toBe('Valider le budget');
-    expect(texte('.element-raid-porteur', carte)).toBe('Porteur : Alice Martin');
-    expect(texte('.element-raid-echeance', carte)).toBe('Échéance : 15/01/2027');
+    expect(texte('.element-raid-porteur', carte)).toBe('Alice Martin');
+    expect(texte('.element-raid-echeance', carte)).toBe('15/01/2027');
     expect(texte('.element-raid-source', carte)).toBe('Source : saisie manuelle');
   });
 
@@ -161,17 +163,17 @@ describe('liste des éléments', () => {
     expect(textes('.element-raid-historique li')).toEqual(['21/12/2026 : créé', '23/12/2026 : clos']);
   });
 
-  test('sans porteur ni échéance, ces lignes n’apparaissent pas', () => {
+  test('sans porteur ni échéance, les cases affichent « — »', () => {
     panneau.ouvrir([risqueClos]);
 
-    expect(document.querySelector('.element-raid-porteur')).toBeNull();
-    expect(document.querySelector('.element-raid-echeance')).toBeNull();
+    expect(texte('.element-raid-porteur')).toBe('—');
+    expect(texte('.element-raid-echeance')).toBe('—');
   });
 
   test('les éléments sont affichés dans l’ordre du registre, clos compris', () => {
     panneau.ouvrir([action, risqueClos]);
 
-    expect(elementsAffiches().map((carte) => texte('.element-raid-entete', carte))).toEqual([
+    expect(elementsAffiches().map(enteteElement)).toEqual([
       'ACT-1 · Action · En cours',
       'RSK-1 · Risque · Clos',
     ]);
@@ -193,7 +195,7 @@ describe('liste des éléments', () => {
 
     expect(document.querySelector('.element-raid img')).toBeNull();
     expect(texte('.element-raid-intitule')).toBe(piege);
-    expect(texte('.element-raid-porteur')).toBe(`Porteur : ${piege}`);
+    expect(texte('.element-raid-porteur')).toBe(piege);
   });
 });
 
@@ -296,7 +298,7 @@ describe('filtres du registre', () => {
   ];
 
   const filtre = (nom) => document.getElementById(`raid-filtre-${nom}`);
-  const idsAffiches = () => elementsAffiches().map((carte) => carte.querySelector('.element-raid-entete').textContent.split(' · ')[0]);
+  const idsAffiches = () => elementsAffiches().map((carte) => texte('.element-raid-id', carte));
   const boutonReinitialiser = () => document.querySelector('.bouton-reinitialiser-raid');
 
   function choisir(nom, valeur) {
@@ -489,19 +491,20 @@ describe('probabilité et impact', () => {
   test('un risque évalué affiche sa probabilité, son impact et le libellé de sa criticité', () => {
     panneau.ouvrir([risqueEvalue]);
 
-    expect(texte('.element-raid-criticite')).toBe('Probabilité 3 · Impact 4 · Criticité : Moyenne');
+    expect(texte('.element-raid-criticite .etiquette')).toBe('Moyenne');
+    expect(texte('.element-raid-evaluation')).toBe('Probabilité 3 · Impact 4');
   });
 
-  test('un risque saisi avant cette version affiche « Criticité : Non évaluée »', () => {
+  test('un risque saisi avant cette version affiche la criticité « Non évaluée »', () => {
     panneau.ouvrir([risqueClos]);
 
-    expect(texte('.element-raid-criticite')).toBe('Criticité : Non évaluée');
+    expect(texte('.element-raid-criticite')).toBe('Non évaluée');
   });
 
   test('une action n’affiche ni probabilité, ni impact, ni criticité', () => {
     panneau.ouvrir([action]);
 
-    expect(document.querySelector('.element-raid-criticite')).toBeNull();
+    expect(texte('.element-raid-criticite')).toBe('—');
   });
 
   test('« Modifier » un risque évalué montre les deux champs remplis', () => {

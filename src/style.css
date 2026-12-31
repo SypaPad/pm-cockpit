@@ -24,6 +24,23 @@
   --couleur-danger-fond: #fdecea;
   --couleur-focus: #1f5fbf;
 
+  /* Bandeau d'en-tête */
+  --bandeau-fond: #163e7c;
+  --bandeau-texte: #fff;
+  --bandeau-texte-discret: #d3e0f4;
+
+  /* Étiquettes du registre : le rouge est réservé à ce qui demande l'attention (criticité haute) */
+  --type-action: #184d9c;
+  --type-action-fond: #e1ebfa;
+  --type-risque: #6b4a00;
+  --type-risque-fond: #fbefc9;
+  --type-probleme: #fff;
+  --type-probleme-fond: #465563;
+  --type-decision: #0b5a60;
+  --type-decision-fond: #dcf0f1;
+  --criticite-haute: #fff;
+  --criticite-haute-fond: #b42318;
+
   /* Météo : couleur du texte et fond teinté de l'étiquette */
   --meteo-vert: #1e7b34;
   --meteo-vert-fond: #e6f4ea;
@@ -70,14 +87,15 @@ body {
   font-size: var(--texte-normal);
   line-height: 1.5;
   margin: 0;
-  padding: var(--espace-4);
+  padding: 0 var(--espace-4) var(--espace-8);
   color: var(--couleur-texte);
   background: var(--couleur-fond);
 }
 
 /* Le contenu ne s'étire pas sur toute la largeur d'un grand écran */
 main {
-  max-width: 72rem;
+  position: relative; /* repère du bouton « Réglages », placé dans le bandeau */
+  max-width: 80rem;
   margin: 0 auto;
 }
 
@@ -89,20 +107,27 @@ main {
 }
 
 /* ==========================================================================
-   En-tête : titre et version
+   Bandeau : titre et version, avec le bouton « Réglages » à droite
    ========================================================================== */
+header {
+  padding: var(--espace-4) 0;
+  color: var(--bandeau-texte);
+  background: var(--bandeau-fond);
+  /* La couleur déborde jusqu'aux bords de l'écran, sans créer de défilement horizontal */
+  box-shadow: 0 0 0 100vmax var(--bandeau-fond);
+  clip-path: inset(0 -100vmax);
+}
+
 h1 {
   margin: 0;
   font-size: var(--texte-titre);
-  line-height: 1.2;
+  line-height: 1.25; /* hauteur entière en pixels : sinon un filet clair apparaît sous le bandeau */
 }
 
 .version {
   margin: 0;
-  padding-bottom: var(--espace-4);
-  border-bottom: 1px solid var(--couleur-bordure);
   font-size: var(--texte-petit);
-  color: var(--couleur-texte-discret);
+  color: var(--bandeau-texte-discret);
 }
 
 /* ==========================================================================
@@ -245,7 +270,6 @@ button:hover {
    Formulaire d'ajout et de modification d'un projet
    ========================================================================== */
 .formulaire-projet {
-  max-width: 40rem;
   margin: var(--espace-6) 0 0;
   padding: var(--espace-4);
   display: grid;
@@ -264,7 +288,21 @@ button:hover {
    Réglages : clé API et modèle
    ========================================================================== */
 .bouton-reglages {
-  margin-top: var(--espace-4);
+  position: absolute;
+  top: var(--espace-6);
+  right: 0;
+  color: var(--bandeau-texte);
+  background: var(--bandeau-fond);
+  border-color: var(--bandeau-texte-discret);
+}
+
+.bouton-reglages:hover {
+  color: var(--bandeau-fond);
+  background: var(--bandeau-texte);
+}
+
+.bouton-reglages:focus-visible {
+  outline-color: var(--bandeau-texte); /* le contour bleu ne se verrait pas sur le bandeau */
 }
 
 .ecran-reglages {
@@ -322,6 +360,15 @@ button:hover {
 /* ==========================================================================
    Barre de tri et de filtres : en ligne, passe à la ligne sur un petit écran
    ========================================================================== */
+/* Une liste déroulante au texte long ne dépasse pas d'un très petit écran */
+.filtre,
+.filtre-raid,
+.champ,
+.champ-raid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
+}
+
 .barre-filtres {
   display: flex;
   flex-wrap: wrap;
@@ -330,39 +377,80 @@ button:hover {
 }
 
 /* ==========================================================================
-   Portefeuille : une colonne, deux à partir de 1024 px (voir plus bas)
+   Portefeuille : un tableau. Sur petit écran, chaque projet devient une carte
+   où chaque valeur est précédée de son libellé ; vrai tableau à partir de 1024 px.
    ========================================================================== */
 .portefeuille {
-  list-style: none;
-  padding: 0;
-  margin: var(--espace-6) 0 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espace-3);
-  align-items: start; /* une carte courte ne s'étire pas à la hauteur de sa voisine */
+  margin: var(--espace-6) 0 0;
+}
+
+.portefeuille > thead {
+  display: none;
 }
 
 .projet {
+  display: block;
+  padding: var(--espace-4);
   background: var(--couleur-surface);
   border: 1px solid var(--couleur-bordure);
   border-radius: var(--rayon);
-  padding: var(--espace-4);
+}
+
+.projet > tr,
+.projet > tr > * {
+  display: block;
+  padding: 0;
+  text-align: left;
+}
+
+/* Le libellé vient de l'attribut data-libelle, posé par portefeuille.js */
+.projet > tr > td[data-libelle] {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  margin-top: var(--espace-1);
+  font-size: var(--texte-petit);
+  overflow-wrap: anywhere;
+}
+
+.projet > tr > td[data-libelle]::before {
+  content: attr(data-libelle);
+  color: var(--couleur-texte-discret);
+}
+
+/* Les boutons se passent de libellé */
+.projet > tr > td[data-libelle='Actions'] {
+  display: block;
+}
+
+.projet > tr > td[data-libelle='Actions']::before {
+  content: none;
 }
 
 .projet-titre {
   margin: 0 0 var(--espace-2);
   font-size: var(--texte-grand);
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .projet p {
   margin: 0;
 }
 
-.projet-pm,
-.projet-debut,
-.projet-fin {
-  font-size: var(--texte-petit);
-  color: var(--couleur-texte-discret);
+/* Bouton dont le panneau est ouvert */
+.actions-projet [aria-expanded='true'] {
+  color: var(--type-action);
+  background: var(--type-action-fond);
+  border-color: var(--couleur-primaire);
+}
+
+/* Nombre supérieur à 0 : à regarder */
+.a-signaler {
+  font-weight: 700;
 }
 
 /* Météo : étiquette avec pastille et texte (lisible aussi sans distinguer les couleurs) */
@@ -370,7 +458,8 @@ button:hover {
   display: inline-flex;
   align-items: center;
   gap: var(--espace-2);
-  margin-top: var(--espace-2);
+  justify-self: start;
+  white-space: nowrap;
   padding: var(--espace-1) var(--espace-2);
   border-radius: var(--rayon-petit);
   font-size: var(--texte-petit);
@@ -410,6 +499,7 @@ button:hover {
   padding-top: var(--espace-3);
   border-top: 1px solid var(--couleur-bordure);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espace-3);
 }
 
@@ -423,53 +513,108 @@ button:hover {
   color: var(--couleur-texte-discret);
 }
 
-.liste-raid {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+/* Tableau des éléments. Sur petit écran, chaque élément devient une carte : ses valeurs courtes se suivent,
+   chacune après son libellé (attribut data-libelle, posé par registre-raid.js). */
+.liste-raid,
+.liste-raid > tbody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espace-2);
 }
 
+.liste-raid > thead {
+  display: none;
+}
+
 .element-raid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1) var(--espace-4);
   padding: var(--espace-3);
   border: 1px solid var(--couleur-bordure);
   border-left: 4px solid var(--couleur-primaire);
   border-radius: var(--rayon);
-  background: var(--couleur-surface-douce);
+  background: var(--couleur-surface);
+  font-size: var(--texte-petit);
 }
 
-.element-raid p {
-  margin: 0;
+.element-raid > * {
+  padding: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.element-raid > .element-raid-description,
+.element-raid > .element-raid-actions {
+  flex-basis: 100%;
+}
+
+.element-raid-statut::before,
+.element-raid-criticite::before,
+.element-raid-porteur::before,
+.element-raid-echeance::before {
+  content: attr(data-libelle) ' : ';
+  color: var(--couleur-texte-discret);
+}
+
+/* Sur une carte, une valeur absente ne prend pas de place */
+.element-raid > .absent {
+  display: none;
 }
 
 /* Un élément clos reste affiché, en plus discret (le statut « Clos » est aussi écrit en texte) */
 .element-raid.statut-clos {
   border-left-color: var(--couleur-neutre);
+  background: var(--couleur-surface-douce);
   color: var(--couleur-texte-discret);
 }
 
-.element-raid-entete {
-  font-size: var(--texte-petit);
-  font-weight: 600;
+.element-raid-intitule {
+  font-size: var(--texte-normal);
 }
 
-.element-raid-porteur,
-.element-raid-echeance,
-.element-raid-source {
-  font-size: var(--texte-petit);
-  color: var(--couleur-texte-discret);
-}
-
+.element-raid-source,
+.element-raid-evaluation,
 .element-raid-historique {
-  margin: var(--espace-1) 0 0;
-  padding-left: var(--espace-6);
-  font-size: var(--texte-petit);
   color: var(--couleur-texte-discret);
+}
+
+/* L'historique tient sur une ligne, qui se replie si la place manque */
+.element-raid-historique {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espace-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Étiquettes : un mot sur un fond teinté */
+.etiquette {
+  display: inline-block;
+  padding: 0 var(--espace-2);
+  border-radius: var(--rayon-petit);
+  font-weight: 600;
+  color: var(--couleur-texte);
+  background: var(--couleur-desactive);
+}
+
+.type-action { color: var(--type-action); background: var(--type-action-fond); }
+.type-risque { color: var(--type-risque); background: var(--type-risque-fond); }
+.type-probleme { color: var(--type-probleme); background: var(--type-probleme-fond); }
+.type-decision { color: var(--type-decision); background: var(--type-decision-fond); }
+.criticite-haute { color: var(--criticite-haute); background: var(--criticite-haute-fond); }
+.criticite-moyenne { color: var(--meteo-orange); background: var(--meteo-orange-fond); }
+
+/* Un élément clos ne demande plus rien : ses étiquettes perdent leur couleur */
+.statut-clos .etiquette {
+  color: var(--couleur-texte-discret);
+  background: var(--couleur-desactive);
 }
 
 .formulaire-raid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* les champs rétrécissent au lieu de dépasser */
   gap: var(--espace-3);
   padding: var(--espace-3);
   background: var(--couleur-surface-douce);
@@ -616,18 +761,196 @@ textarea {
    ========================================================================== */
 @media (min-width: 768px) {
   body {
-    padding: var(--espace-8);
+    padding-inline: var(--espace-8);
+  }
+
+  .formulaire-projet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .formulaire-projet > :not(.champ) {
+    grid-column: 1 / -1;
+  }
+
+  /* Boutons d'un élément à droite de ses valeurs, au lieu d'une ligne de plus */
+  .element-raid > .element-raid-actions {
+    flex-basis: auto;
+    margin-left: auto;
+  }
+
+  .actions-element {
+    margin-top: 0;
+  }
+
+  /* Formulaire du registre sur deux colonnes ; l'intitulé, souvent long, garde toute la largeur */
+  .formulaire-raid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .formulaire-raid > :not(.champ-raid),
+  .champ-raid:has([name='intitule']) {
+    grid-column: 1 / -1;
   }
 }
 
 @media (min-width: 1024px) {
   .portefeuille {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: table;
+    table-layout: fixed; /* un nom très long passe à la ligne, il n'élargit pas le tableau */
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--couleur-surface);
+    border: 1px solid var(--couleur-bordure);
   }
 
-  /* La carte dont un panneau est ouvert prend toute la largeur */
-  .projet:has(.registre-raid),
-  .projet:has(.compte-rendu) {
-    grid-column: 1 / -1;
+  .portefeuille > thead {
+    display: table-header-group;
+    font-size: var(--texte-petit);
+    background: var(--couleur-desactive);
   }
+
+  .projet {
+    display: table-row-group;
+    border-width: 1px 0 0;
+  }
+
+  .projet > tr {
+    display: table-row;
+  }
+
+  .portefeuille > thead th,
+  .projet > tr > th,
+  .projet > tr > td,
+  .projet > tr > td[data-libelle],
+  .projet > tr > td[data-libelle='Actions'] {
+    display: table-cell;
+    margin: 0;
+    padding: var(--espace-3) var(--espace-2);
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+
+  .portefeuille > * > tr > :first-child {
+    padding-left: var(--espace-4);
+  }
+
+  .projet > tr > td[data-libelle]::before {
+    content: none;
+  }
+
+  .projet-debut,
+  .projet-fin {
+    white-space: nowrap;
+  }
+
+  .projet-titre {
+    margin: 0;
+    font-size: var(--texte-normal);
+  }
+
+  .actions-projet,
+  .actions-element {
+    margin-top: 0;
+    gap: var(--espace-1);
+  }
+
+  .actions-projet button,
+  .actions-element button {
+    padding: var(--espace-1) var(--espace-2);
+    white-space: nowrap;
+  }
+
+  /* Largeurs des colonnes, marges comprises, dans l'ordre du tableau. Projet reçoit toute la place qui reste. */
+  .portefeuille > thead th {
+    box-sizing: border-box;
+  }
+
+  .portefeuille > thead th:nth-child(2) { width: 10%; }
+  .portefeuille > thead th:nth-child(3),
+  .portefeuille > thead th:nth-child(4) { width: 5.75rem; }
+  .portefeuille > thead th:nth-child(5) { width: 6.5rem; }
+  .portefeuille > thead th:nth-child(6),
+  .portefeuille > thead th:nth-child(7) { width: 5.5rem; }
+  .portefeuille > thead th:nth-child(8) { width: 15rem; }
+
+  /* Panneau ouvert sous la ligne du projet : pas de trait entre les deux, il a déjà le sien */
+  .projet > .ligne-panneau > td {
+    padding: 0 var(--espace-4) var(--espace-4);
+  }
+
+  .ligne-panneau > td > section {
+    margin-top: 0;
+  }
+
+  /* Registre : même tableau que le portefeuille, dans le panneau ouvert */
+  .liste-raid {
+    display: table;
+    table-layout: fixed;
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--couleur-bordure);
+  }
+
+  .liste-raid > thead {
+    display: table-header-group;
+    font-size: var(--texte-petit);
+    background: var(--couleur-desactive);
+  }
+
+  .liste-raid > tbody {
+    display: table-row-group;
+  }
+
+  .element-raid {
+    display: table-row;
+    border-width: 1px 0 0;
+  }
+
+  /* Le trait de couleur est dessiné dans la première case, pour rester aligné avec les titres */
+  .element-raid > :first-child {
+    box-shadow: inset 4px 0 var(--couleur-primaire);
+  }
+
+  .element-raid.statut-clos > :first-child {
+    box-shadow: inset 4px 0 var(--couleur-neutre);
+  }
+
+  .liste-raid > thead th,
+  .element-raid > *,
+  .element-raid > .absent {
+    display: table-cell;
+    box-sizing: border-box;
+    padding: var(--espace-2);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .liste-raid > * > tr > :first-child {
+    padding-left: var(--espace-3);
+  }
+
+  .element-raid > ::before {
+    content: none;
+  }
+
+  /* Largeurs des colonnes, dans l'ordre du tableau. Intitulé reçoit toute la place qui reste. */
+  .liste-raid > thead th:nth-child(1) { width: 5rem; }
+  .liste-raid > thead th:nth-child(2) { width: 6.25rem; }
+  .liste-raid > thead th:nth-child(4) { width: 5.25rem; }
+  .liste-raid > thead th:nth-child(5) { width: 7.75rem; }
+  .liste-raid > thead th:nth-child(6) { width: 7rem; }
+  .liste-raid > thead th:nth-child(7) { width: 5.75rem; }
+  .liste-raid > thead th:nth-child(8) { width: 6.5rem; }
+
+  /* Formulaire sous le tableau : les cinq champs sur une ligne */
+  .formulaire-projet {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) repeat(2, 10.5rem) 7rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  /* Les boutons d'une ligne côte à côte */
+  .portefeuille > thead th:nth-child(8) { width: 27.5rem; }
+  .liste-raid > thead th:nth-child(8) { width: 10.5rem; }
 }

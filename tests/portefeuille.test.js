@@ -18,11 +18,11 @@ function texte(selecteur, racine = zone) {
 }
 
 describe('état vide', () => {
-  test('sans projet, la page affiche le message prévu et aucune liste', () => {
+  test('sans projet, la page affiche le message prévu et aucun tableau', () => {
     afficherPortefeuille(zone, []);
 
     expect(texte('.etat-vide')).toBe('Pas de projet dans le portefeuille actuellement');
-    expect(zone.querySelector('ul')).toBeNull();
+    expect(zone.querySelector('table')).toBeNull();
   });
 
   test('le message de liste vide peut être remplacé (cas des filtres qui masquent tout)', () => {
@@ -38,17 +38,29 @@ describe('liste des projets', () => {
     const carte = zone.querySelector('.projet');
 
     expect(texte('.projet-titre', carte)).toBe('Migration CRM');
-    expect(texte('.projet-pm', carte)).toBe('PM : Alice Martin');
-    expect(texte('.projet-debut', carte)).toBe('Début : 01/12/2026');
-    expect(texte('.projet-fin', carte)).toBe('Fin : 31/03/2027');
-    expect(texte('.meteo', carte)).toBe('Météo : Vert');
+    expect(texte('.projet-pm', carte)).toBe('Alice Martin');
+    expect(texte('.projet-debut', carte)).toBe('01/12/2026');
+    expect(texte('.projet-fin', carte)).toBe('31/03/2027');
+    expect(texte('.meteo', carte)).toBe('Vert');
     expect(zone.querySelector('.etat-vide')).toBeNull();
   });
 
-  test('sans date de fin, la ligne « Fin » n’apparaît pas', () => {
+  test('sans date de fin, la case « Fin » affiche un tiret', () => {
     afficherPortefeuille(zone, [projetB]);
 
-    expect(zone.querySelector('.projet-fin')).toBeNull();
+    expect(texte('.projet-fin')).toBe('—');
+  });
+
+  test('un vrai tableau : titres de colonnes dans l’ordre, et chaque case sous le sien', () => {
+    afficherPortefeuille(zone, [projetA]);
+    const colonnes = ['Projet', 'PM', 'Début', 'Fin', 'Météo', 'Actions en retard', 'Risques hauts', 'Actions'];
+    const titres = [...zone.querySelectorAll('thead th')];
+
+    expect(titres.map((t) => t.textContent)).toEqual(colonnes);
+    expect(titres.every((t) => t.scope === 'col')).toBe(true);
+    expect(zone.querySelector('.projet th').scope).toBe('row');
+    // Sur téléphone, les titres sont cachés : chaque case porte son propre libellé.
+    expect([...zone.querySelector('.projet tr').children].map((c) => c.dataset.libelle)).toEqual(colonnes);
   });
 
   test('les projets sont affichés dans l’ordre, chacun avec la couleur de sa météo', () => {
@@ -61,7 +73,7 @@ describe('liste des projets', () => {
       'meteo meteo-orange',
       'meteo meteo-rouge',
     ]);
-    expect(cartes.map((c) => texte('.meteo', c))).toEqual(['Météo : Vert', 'Météo : Orange', 'Météo : Rouge']);
+    expect(cartes.map((c) => texte('.meteo', c))).toEqual(['Vert', 'Orange', 'Rouge']);
   });
 
   test('un nouvel affichage remplace le précédent au lieu de s’y ajouter', () => {
@@ -79,7 +91,7 @@ describe('sécurité', () => {
     afficherPortefeuille(zone, [piege]);
 
     expect(texte('.projet-titre')).toBe('<img src=x onerror="alert(1)">');
-    expect(texte('.projet-pm')).toBe('PM : <b>Alice</b>');
+    expect(texte('.projet-pm')).toBe('<b>Alice</b>');
     expect(zone.querySelector('img')).toBeNull();
     expect(zone.querySelector('b')).toBeNull();
   });
@@ -161,14 +173,16 @@ describe('bouton « Registre RAID »', () => {
     expect(recus).toEqual([projetB]);
   });
 
-  test('le panneau ouvert est placé sous la carte de son projet, et seulement celle-là', () => {
+  test('le panneau ouvert est placé sous la ligne de son projet, sur toute la largeur, et seulement celle-là', () => {
     const panneau = document.createElement('section');
     panneau.className = 'registre-raid';
 
     afficherPortefeuille(zone, [projetA, projetB], { onRegistre: () => {}, panneau: { idProjet: 'b', element: panneau } });
     const [carteA, carteB] = zone.querySelectorAll('.projet');
 
-    expect(carteB.lastElementChild).toBe(panneau);
+    expect(carteB.lastElementChild.children).toHaveLength(1);
+    expect(carteB.lastElementChild.firstElementChild.colSpan).toBe(zone.querySelectorAll('thead th').length);
+    expect(carteB.lastElementChild.firstElementChild.firstElementChild).toBe(panneau);
     expect(carteA.querySelector('.registre-raid')).toBeNull();
     expect(carteB.querySelector('.bouton-registre').getAttribute('aria-expanded')).toBe('true');
     expect(carteA.querySelector('.bouton-registre').getAttribute('aria-expanded')).toBe('false');
@@ -181,21 +195,24 @@ describe('indicateurs du projet', () => {
     afficherPortefeuille(zone, [projetA, projetB], { indicateurs: (projet) => parProjet[projet.id] });
     const cartes = [...zone.querySelectorAll('.projet')];
 
-    expect(cartes.map((c) => texte('.projet-indicateurs', c))).toEqual([
-      'Actions en retard : 2 · Risques hauts : 1',
-      'Actions en retard : 0 · Risques hauts : 3',
-    ]);
+    expect(cartes.map((c) => texte('.projet-retards', c))).toEqual(['2', '0']);
+    expect(cartes.map((c) => texte('.projet-risques', c))).toEqual(['1', '3']);
+    // Un nombre supérieur à 0 est mis en valeur.
+    expect(cartes.map((c) => c.querySelectorAll('.a-signaler').length)).toEqual([2, 1]);
   });
 
   test('« 0 » est affiché quand il n’y a rien à signaler', () => {
     afficherPortefeuille(zone, [projetA], { indicateurs: () => ({ actionsEnRetard: 0, risquesHauts: 0 }) });
 
-    expect(texte('.projet-indicateurs')).toBe('Actions en retard : 0 · Risques hauts : 0');
+    expect(texte('.projet-retards')).toBe('0');
+    expect(texte('.projet-risques')).toBe('0');
+    expect(zone.querySelector('.a-signaler')).toBeNull();
   });
 
-  test('sans calcul d’indicateurs fourni, la ligne n’apparaît pas', () => {
+  test('sans calcul d’indicateurs fourni, les cases affichent un tiret', () => {
     afficherPortefeuille(zone, [projetA]);
 
-    expect(zone.querySelector('.projet-indicateurs')).toBeNull();
+    expect(texte('.projet-retards')).toBe('—');
+    expect(texte('.projet-risques')).toBe('—');
   });
 });

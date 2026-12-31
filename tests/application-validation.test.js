@@ -114,7 +114,7 @@ describe('accepter', () => {
     champ(cartes()[0], 'impact').value = '5';
     cliquer(cartes()[0], 'accepter');
     expect(elements()[1]).toMatchObject({ id: 'RSK-1', probabilite: 4, impact: 5 });
-    expect(carteProjet('Projet A').querySelector('.projet-indicateurs').textContent).toContain('Risques hauts : 1');
+    expect(carteProjet('Projet A').querySelector('.projet-risques').textContent).toBe('1');
   });
 
   test('il n’y a pas de « tout accepter »', async () => {
