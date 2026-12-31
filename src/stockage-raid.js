@@ -3,7 +3,7 @@
 // enregistrés avant le registre RAID restent tels quels, avec un registre vide.
 import { PREFIXES, validerElement } from './raid.js';
 
-const CLE = 'pm-cockpit.raid';
+export const CLE = 'pm-cockpit.raid';
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 // registres = { [id du projet]: [élément, …] }
@@ -34,7 +34,7 @@ function estObjet(valeur) {
 }
 
 // Contrôle strict : rien n'est corrigé en silence, un élément douteux est écarté.
-function estElementLisible(element) {
+export function estElementLisible(element) {
   if (!estObjet(element)) return false;
   if (typeof element.intitule !== 'string' || typeof element.porteur !== 'string') return false;
   if (typeof element.source !== 'string' || element.source === '') return false;
