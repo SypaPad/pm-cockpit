@@ -42,11 +42,17 @@ export function verifierReponse(reponse, elements) {
   const refusees = [];
   for (const recue of liste) {
     const proposition = normaliser(recue);
-    const motif = motifDeForme(proposition) ?? motifMetier(proposition, elements, propositions);
+    const motif = motifDeRefus(proposition, elements, propositions);
     if (motif) refusees.push({ proposition: recue, motif });
     else propositions.push(proposition);
   }
   return { propositions, refusees, erreur: null };
+}
+
+// Motif de refus d'une seule proposition, ou null si elle est acceptable. Sert à la réception de la réponse,
+// puis de nouveau quand l'utilisateur accepte : le registre a pu changer entre-temps.
+export function motifDeRefus(proposition, elements, retenues = []) {
+  return motifDeForme(proposition) ?? motifMetier(proposition, elements, retenues);
 }
 
 // La raison d'arrêt est lue avant le contenu : seule « end_turn » garantit une réponse complète.
@@ -91,7 +97,7 @@ function normaliser(recue) {
 }
 
 // Forme : vérifiable sans connaître le registre. Renvoie un motif de refus, ou null.
-function motifDeForme(proposition) {
+export function motifDeForme(proposition) {
   if (!estObjet(proposition)) return MOTIFS.pasObjet;
 
   const manquant = CHAMPS.find((champ) => !Object.hasOwn(proposition, champ));
@@ -118,7 +124,7 @@ function motifDeForme(proposition) {
 
 // '2027-02-30' a la bonne forme mais n'existe pas : JavaScript la refuse, ou la décale au 2 mars.
 // Relire la date obtenue et la comparer au texte reçu couvre les deux cas.
-function estVraieDate(texte) {
+export function estVraieDate(texte) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texte)) return false;
   const date = new Date(`${texte}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(texte);
