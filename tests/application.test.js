@@ -159,7 +159,7 @@ describe('modification', () => {
     boutonValider().click();
 
     expect(titresAffiches()).toEqual(['Migration CRM v2']);
-    expect(document.querySelector('.meteo').textContent).toBe('Météo : Rouge');
+    expect(document.querySelector('.meteo').textContent).toBe('Rouge');
     expect(stockes()).toEqual([
       { id, titre: 'Migration CRM v2', pm: 'Bruno Petit', debut: '2026-12-01', fin: null, meteo: 'rouge' },
     ]);
@@ -488,7 +488,8 @@ describe('registre RAID', () => {
 
   const carte = (titre) => [...document.querySelectorAll('.projet')].find((c) => c.querySelector('.projet-titre').textContent === titre);
   const champRaid = (nom) => document.getElementById(`raid-${nom}`);
-  const entetes = () => [...document.querySelectorAll('.element-raid-entete')].map((e) => e.textContent);
+  const enteteElement = (el) => ['id', 'type', 'statut'].map((nom) => el.querySelector(`.element-raid-${nom}`).textContent).join(' · ');
+  const entetes = () => [...document.querySelectorAll('.element-raid')].map(enteteElement);
   const erreursRaid = () => [...document.querySelectorAll('.erreurs-raid p')].map((p) => p.textContent);
   const registresStockes = () => JSON.parse(localStorage.getItem(CLE_RAID));
   const idDuProjet = (titre) => stockes().find((p) => p.titre === titre).id;
@@ -635,23 +636,22 @@ describe('registre RAID', () => {
 
     ajouterElement({ probabilite: '3', impact: '5' });
     expect(entetes()).toEqual(['RSK-1 · Risque · Ouvert']);
-    expect(document.querySelector('.element-raid-criticite').textContent).toBe(
-      'Probabilité 3 · Impact 5 · Criticité : Haute',
-    );
+    expect(document.querySelector('.element-raid-criticite .etiquette').textContent).toBe('Haute');
+    expect(document.querySelector('.element-raid-evaluation').textContent).toBe('Probabilité 3 · Impact 5');
     expect(registresStockes()[idDuProjet('Migration CRM')][0]).toMatchObject({ probabilite: 3, impact: 5 });
   });
 
   // La date du jour des tests est le 19/12/2026 (vi.setSystemTime plus haut).
-  const indicateursDe = (titre) =>
-    [...document.querySelectorAll('.projet')]
-      .find((carte) => carte.querySelector('.projet-titre').textContent === titre)
-      .querySelector('.projet-indicateurs').textContent;
+  const indicateursDe = (titre) => {
+    const projet = [...document.querySelectorAll('.projet')].find((p) => p.querySelector('.projet-titre').textContent === titre);
+    return { retards: projet.querySelector('.projet-retards').textContent, risques: projet.querySelector('.projet-risques').textContent };
+  };
 
   test('indicateurs : un projet sans registre affiche 0 et 0', () => {
     ouvrirLaPage();
     ajouter(crm);
 
-    expect(indicateursDe('Migration CRM')).toBe('Actions en retard : 0 · Risques hauts : 0');
+    expect(indicateursDe('Migration CRM')).toEqual({ retards: '0', risques: '0' });
   });
 
   test('indicateurs : mis à jour dès qu’un élément est ajouté ou clos, pour le seul projet concerné', () => {
@@ -664,12 +664,12 @@ describe('registre RAID', () => {
     ajouterElement({ type: 'action', intitule: 'Valider le budget', echeance: '2026-12-19' });
     ajouterElement({ type: 'risque', intitule: 'Retard fournisseur', probabilite: '3', impact: '5' });
 
-    expect(indicateursDe('Migration CRM')).toBe('Actions en retard : 1 · Risques hauts : 1');
-    expect(indicateursDe('Refonte intranet')).toBe('Actions en retard : 0 · Risques hauts : 0');
+    expect(indicateursDe('Migration CRM')).toEqual({ retards: '1', risques: '1' });
+    expect(indicateursDe('Refonte intranet')).toEqual({ retards: '0', risques: '0' });
 
     cliquerSurElement('Clore', 'ACT-1');
 
-    expect(indicateursDe('Migration CRM')).toBe('Actions en retard : 0 · Risques hauts : 1');
+    expect(indicateursDe('Migration CRM')).toEqual({ retards: '0', risques: '1' });
   });
 
   test('les éléments sont toujours là après un rechargement de la page', () => {
@@ -753,7 +753,7 @@ describe('filtres du registre RAID', () => {
 
   const champRaid = (nom) => document.getElementById(`raid-${nom}`);
   const filtre = (nom) => document.getElementById(`raid-filtre-${nom}`);
-  const idsAffiches = () => [...document.querySelectorAll('.element-raid-entete')].map((e) => e.textContent.split(' · ')[0]);
+  const idsAffiches = () => [...document.querySelectorAll('.element-raid-id')].map((e) => e.textContent);
   const valeursDesFiltres = () => ['type', 'porteur', 'statut'].map((nom) => filtre(nom).value);
 
   function ouvrirLeRegistre(titre) {

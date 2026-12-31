@@ -42,8 +42,8 @@ test('parcours 2 : une proposition de l’IA acceptée arrive dans le registre',
   await page.getByRole('button', { name: 'Registre RAID Héliodore' }).click();
   const action = elementDuRegistre(page, 'ACT-1');
   await expect(action).toContainText('Envoyer la matrice des flux');
-  await expect(action).toContainText('Porteur : S. Roux');
-  await expect(action).toContainText('Échéance : 20/01/2027');
+  await expect(action).toContainText('S. Roux');
+  await expect(action).toContainText('20/01/2027');
   await expect(action).toContainText('Source : IA validée');
 
   // Un seul appel, intercepté, avec la clé factice.

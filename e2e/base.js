@@ -42,17 +42,19 @@ export async function ajouterAction(page, titreProjet, intitule) {
   await page.getByRole('button', { name: `Registre RAID ${titreProjet}` }).click();
   await page.getByLabel('Type *').selectOption('Action');
   await page.getByLabel('Intitulé *').fill(intitule);
-  // Deux boutons « Ajouter » dans la page : celui du registre est dans la carte du projet.
+  // Deux boutons « Ajouter » dans la page : celui du registre est dans le groupe de lignes du projet.
   await carteProjet(page, titreProjet).getByRole('button', { name: 'Ajouter' }).click();
   await expect(elementDuRegistre(page, 'ACT-1')).toContainText(intitule);
 }
 
 export function carteProjet(page, titre) {
-  return page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: titre }) });
+  // Un groupe de lignes par projet : la sienne, et celle du panneau quand il est ouvert.
+  return page.getByRole('rowgroup').filter({ has: page.getByRole('heading', { name: titre }) });
 }
 
 // Un élément du registre, reconnu à son bouton « Modifier ACT-1 ».
 export function elementDuRegistre(page, id) {
   const bouton = page.getByRole('button', { name: `Modifier ${id}`, exact: true });
-  return page.getByRole('listitem').filter({ has: bouton }).last(); // la carte du projet contient aussi ce bouton
+  // Le registre est lui-même dans une ligne du portefeuille : la dernière trouvée est celle de l'élément.
+  return page.getByRole('row').filter({ has: bouton }).last();
 }

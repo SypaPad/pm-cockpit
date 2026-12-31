@@ -55,7 +55,7 @@ export function demarrerApplication(racine) {
   const formulaire = creerFormulaire({ onValider: valider, onAnnuler: passerEnAjout });
   // Le tri et les filtres ne sont pas enregistrés : à chaque ouverture, on repart du tri par défaut, sans filtre.
   const barre = creerBarreFiltres({ onChanger: afficher });
-  // Un seul panneau pour toute la page : il est déplacé sous la carte du projet ouvert.
+  // Un seul panneau pour toute la page : il est déplacé sous la ligne du projet ouvert.
   const panneauRaid = creerRegistreRaid({ onValider: validerElementRaid, onClore: cloreElementRaid });
   const zoneListe = document.createElement('section');
 
@@ -68,7 +68,7 @@ export function demarrerApplication(racine) {
   boutonReglages.addEventListener('click', ouvrirReglages);
   const ecranPortefeuille = document.createElement('div');
   ecranPortefeuille.className = 'ecran-portefeuille';
-  ecranPortefeuille.append(boutonReglages, formulaire.element, barre.element, zoneListe);
+  ecranPortefeuille.append(boutonReglages, barre.element, zoneListe, formulaire.element);
   const ecranReglages = creerEcranReglages({
     onEnregistrerCle: (saisie) => changerReglages(() => enregistrerCle(saisie)),
     onEffacerCle: () => changerReglages(effacerCle),

@@ -11,5 +11,7 @@ export function afficherAccueil(conteneur) {
   version.className = 'version';
   version.textContent = `Version ${VERSION}`;
 
-  conteneur.replaceChildren(titre, version);
+  const entete = document.createElement('header');
+  entete.append(titre, version);
+  conteneur.replaceChildren(entete);
 }

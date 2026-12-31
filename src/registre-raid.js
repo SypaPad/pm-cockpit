@@ -1,4 +1,4 @@
-// Panneau du registre RAID d'un projet : la liste de ses éléments et un formulaire d'ajout ou de modification.
+// Panneau du registre RAID d'un projet : le tableau de ses éléments et un formulaire d'ajout ou de modification.
 // Comme le formulaire des projets, il ne décide rien : il montre, lit les champs, et prévient l'application.
 // Le texte est toujours posé avec textContent, jamais innerHTML : du HTML saisi reste du texte.
 // Il n'y a volontairement pas de bouton « Supprimer » : un élément se clôt, il ne disparaît pas.
@@ -17,6 +17,10 @@ import {
 
 export const MESSAGE_REGISTRE_VIDE = 'Aucun élément dans le registre';
 export const MESSAGE_AUCUN_ELEMENT = 'Aucun élément ne correspond aux filtres';
+
+const COLONNES = ['Réf.', 'Type', 'Intitulé', 'Statut', 'Criticité', 'Porteur', 'Échéance', 'Actions'];
+const ABSENT = '—';
+const CLASSES_CRITICITE = { Haute: 'haute', Moyenne: 'moyenne', Basse: 'basse', 'Non évaluée': 'non-evaluee' };
 
 // onValider(donnees, idElement) : idElement = null en ajout, l'id de l'élément en modification.
 // onClore(element) : bouton « Clore » d'un élément.
@@ -180,9 +184,11 @@ export function creerRegistreRaid({ onValider, onClore }) {
       contenu.replaceChildren(element('p', 'registre-vide', message));
       return;
     }
-    const listeElements = element('ul', 'liste-raid');
-    listeElements.append(...visibles.map((el) => carteElement(el, { onModifier: passerEnModification, onClore })));
-    contenu.replaceChildren(listeElements);
+    const lignes = document.createElement('tbody');
+    lignes.append(...visibles.map((el) => ligneElement(el, { onModifier: passerEnModification, onClore })));
+    const tableau = element('table', 'liste-raid');
+    tableau.append(titresDeColonnes(), lignes);
+    contenu.replaceChildren(tableau);
   }
 
   // Appelé par l'application après chaque changement du registre.
@@ -209,33 +215,77 @@ export function creerRegistreRaid({ onValider, onClore }) {
   };
 }
 
-function carteElement(el, { onModifier, onClore }) {
-  const carte = element('li', `element-raid statut-${el.statut}`);
-  carte.append(
-    element('p', 'element-raid-entete', `${el.id} · ${LIBELLES_TYPE[el.type]} · ${LIBELLES_STATUT[el.statut]}`),
-    element('p', 'element-raid-intitule', el.intitule),
-  );
-  if (el.porteur) carte.append(element('p', 'element-raid-porteur', `Porteur : ${el.porteur}`));
-  if (el.echeance) carte.append(element('p', 'element-raid-echeance', `Échéance : ${formaterDate(el.echeance)}`));
-  if (el.type === 'risque') carte.append(element('p', 'element-raid-criticite', texteEvaluation(el)));
-  carte.append(element('p', 'element-raid-source', `Source : ${el.source}`));
+function titresDeColonnes() {
+  const ligneTitres = document.createElement('tr');
+  for (const colonne of COLONNES) {
+    const titre = element('th', '', colonne);
+    titre.scope = 'col';
+    ligneTitres.append(titre);
+  }
+  const entete = document.createElement('thead');
+  entete.append(ligneTitres);
+  return entete;
+}
 
+function ligneElement(el, { onModifier, onClore }) {
+  const reference = element('th', 'element-raid-id', el.id);
+  reference.scope = 'row';
+  const type = element('td', 'element-raid-type');
+  type.append(etiquette(`type-${el.type}`, LIBELLES_TYPE[el.type]));
+
+  // La source et l'historique sont sous l'intitulé : une colonne pour chacun ne lui laisserait plus de place.
   const historique = element('ul', 'element-raid-historique');
   historique.append(...el.historique.map((ligneHistorique) => element('li', '', texteHistorique(ligneHistorique))));
-  carte.append(historique);
+  const description = element('td', 'element-raid-description');
+  description.append(
+    element('p', 'element-raid-intitule', el.intitule),
+    element('p', 'element-raid-source', `Source : ${el.source}`),
+    historique,
+  );
 
   const boutons = element('div', 'actions-element');
   boutons.append(bouton('Modifier', 'bouton-modifier-element', el, onModifier));
   if (el.statut !== 'clos') boutons.append(bouton('Clore', 'bouton-clore', el, onClore));
-  carte.append(boutons);
-  return carte;
+  const actions = element('td', 'element-raid-actions');
+  actions.append(boutons);
+
+  const cases = [
+    reference,
+    type,
+    description,
+    element('td', 'element-raid-statut', LIBELLES_STATUT[el.statut]),
+    caseCriticite(el),
+    caseTexte('element-raid-porteur', el.porteur),
+    caseTexte('element-raid-echeance', formaterDate(el.echeance)),
+    actions,
+  ];
+  // Sur téléphone, les titres de colonnes sont cachés : style.css affiche ce libellé devant la valeur.
+  cases.forEach((uneCase, position) => { uneCase.dataset.libelle = COLONNES[position]; });
+  const ligneTableau = element('tr', `element-raid statut-${el.statut}`);
+  ligneTableau.append(...cases);
+  return ligneTableau;
 }
 
-// 'Probabilité 3 · Impact 4 · Criticité : Moyenne', ou 'Criticité : Non évaluée' pour un risque sans évaluation.
-function texteEvaluation(risque) {
-  const libelle = `Criticité : ${criticite(risque)}`;
-  if (risque.probabilite == null || risque.impact == null) return libelle;
-  return `Probabilité ${risque.probabilite} · Impact ${risque.impact} · ${libelle}`;
+// Sans valeur : « — » dans le tableau ; la classe « absent » permet de cacher la case sur les cartes du téléphone.
+function caseTexte(classe, valeur) {
+  return valeur ? element('td', classe, valeur) : element('td', `${classe} absent`, ABSENT);
+}
+
+// Seul un risque a une criticité. Sous le niveau : 'Probabilité 3 · Impact 4', s'il a été évalué.
+function caseCriticite(el) {
+  if (el.type !== 'risque') return caseTexte('element-raid-criticite', '');
+  const niveau = criticite(el);
+  const uneCase = element('td', 'element-raid-criticite');
+  uneCase.append(etiquette(`criticite-${CLASSES_CRITICITE[niveau]}`, niveau));
+  if (el.probabilite != null && el.impact != null) {
+    uneCase.append(element('p', 'element-raid-evaluation', `Probabilité ${el.probabilite} · Impact ${el.impact}`));
+  }
+  return uneCase;
+}
+
+// Un mot mis en valeur par une couleur (style.css) : le mot reste toujours écrit.
+function etiquette(classe, texte) {
+  return element('span', `etiquette ${classe}`, texte);
 }
 
 // L'aria-label (« Clore ACT-1 ») dit aux lecteurs d'écran quel élément est visé.
