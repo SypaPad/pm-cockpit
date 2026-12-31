@@ -79,6 +79,9 @@ describe('consignes', () => {
     ['problème : effet déjà constaté', /problème a déjà un effet constaté sur le projet \(retard, surcoût, livraison manquante\)/],
     ['une phrase, plusieurs éléments', /même phrase peut justifier plusieurs propositions, sur des éléments différents/],
     ['situation changée : mise à jour, même à statut égal', /situation d'un élément existant change, mets-le à jour même si son statut reste le même.*intitulé doit décrire la situation actuelle/],
+    ['risque clos seulement s’il est levé', /"clore" pour un risque que si la menace a disparu ou si une solution est acquise/],
+    ['solution échouée : risque mis à jour, sans problème en double', /solution envisagée échoue, mets le risque à jour, sans créer un problème sur le même sujet/],
+    ['problème résolu : clos, même si ses conséquences durent', /Clos un problème dès que le fait signalé est résolu.*une conséquence qui dure est un autre élément/],
     ['risque : effet à venir, même si la cause est connue', /risque est un obstacle.*encore à venir, même si sa cause est déjà connue/],
   ])('%s', (_nom, attendu) => {
     expect(construire().system).toMatch(attendu);
