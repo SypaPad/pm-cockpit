@@ -15,7 +15,7 @@ Données fictives uniquement. Cadrage : https://claude.ai/artifact/96Ehk4NRSyKmK
 ## Règles Git
 - Une fonctionnalité = une issue GitHub = une branche = une pull request.
 - Jamais de commit direct sur main (exception : commit initial du squelette en séance 2).
-- Commits petits et fréquents ; le message dit pourquoi.
+- Un commit par issue, une fois les tests verts ; le message dit pourquoi.
 - Les tests passent avant toute fusion.
 - Aucun secret dans le dépôt : la clé API Anthropic reste dans le navigateur, jamais dans le code ni dans un fichier exporté.
 
