@@ -1,6 +1,7 @@
 // Chef d'orchestre de la page : garde la liste des projets et les registres RAID en mémoire, relie
 // les formulaires, les règles métier (projets.js, raid.js), le stockage et l'affichage.
 import { creerBarreFiltres } from './barre-filtres.js';
+import { creerEcranReglages } from './ecran-reglages.js';
 import { creerFormulaire, MESSAGE_STOCKAGE } from './formulaire.js';
 import { afficherPortefeuille, MESSAGE_AUCUN_RESULTAT, MESSAGE_VIDE } from './portefeuille.js';
 import { ajouterProjet, dateDuJour, modifierProjet, supprimerProjet } from './projets.js';
@@ -16,6 +17,7 @@ import {
 import { creerRegistreRaid } from './registre-raid.js';
 import { charger, enregistrer } from './stockage.js';
 import { chargerRegistres, enregistrerRegistres } from './stockage-raid.js';
+import { chargerReglages, effacerCle, enregistrerCle, enregistrerModele } from './stockage-reglages.js';
 import { filtrerProjets, listePms, trierProjets } from './tri-filtres.js';
 
 export function demarrerApplication(racine) {
@@ -27,15 +29,64 @@ export function demarrerApplication(racine) {
   let idProjetRaid = null; // projet dont le registre est ouvert ; null = aucun
 
   const formulaire = creerFormulaire({ onValider: valider, onAnnuler: passerEnAjout });
-  // Les réglages ne sont pas enregistrés : à chaque ouverture, on repart du tri par défaut, sans filtre.
+  // Le tri et les filtres ne sont pas enregistrés : à chaque ouverture, on repart du tri par défaut, sans filtre.
   const barre = creerBarreFiltres({ onChanger: afficher });
   // Un seul panneau pour toute la page : il est déplacé sous la carte du projet ouvert.
   const panneauRaid = creerRegistreRaid({ onValider: validerElementRaid, onClore: cloreElementRaid });
   const zoneListe = document.createElement('section');
-  racine.append(formulaire.element, barre.element, zoneListe);
+
+  // Deux écrans dans la même page : l'un est caché quand l'autre est montré. Le portefeuille
+  // n'est pas reconstruit, donc une saisie en cours y est retrouvée au retour des réglages.
+  const boutonReglages = document.createElement('button');
+  boutonReglages.type = 'button';
+  boutonReglages.className = 'bouton-reglages';
+  boutonReglages.textContent = 'Réglages';
+  boutonReglages.addEventListener('click', () => {
+    montrerReglages(true);
+    ecranReglages.placerFocus();
+  });
+  const ecranPortefeuille = document.createElement('div');
+  ecranPortefeuille.className = 'ecran-portefeuille';
+  ecranPortefeuille.append(boutonReglages, formulaire.element, barre.element, zoneListe);
+  const ecranReglages = creerEcranReglages({
+    onEnregistrerCle: (saisie) => changerReglages(() => enregistrerCle(saisie)),
+    onEffacerCle: () => changerReglages(effacerCle),
+    onChoisirModele: (modele) => changerReglages(() => enregistrerModele(modele)),
+    onRetour: () => {
+      montrerReglages(false);
+      boutonReglages.focus();
+    },
+  });
+  racine.append(ecranPortefeuille, ecranReglages.element);
+
+  montrerReglages(false);
 
   passerEnAjout();
   afficher();
+
+  function montrerReglages(visible) {
+    ecranPortefeuille.hidden = visible;
+    ecranReglages.element.hidden = !visible;
+    afficherReglages(); // vide aussi une clé tapée mais pas enregistrée
+  }
+
+  // La clé elle-même n'est pas transmise à l'écran.
+  function afficherReglages() {
+    const { cle, modele } = chargerReglages();
+    ecranReglages.afficher({ clePresente: cle !== null, modele });
+  }
+
+  // changement() écrit dans le stockage et peut renvoyer des messages d'erreur.
+  function changerReglages(changement) {
+    let erreurs;
+    try {
+      erreurs = changement() ?? [];
+    } catch {
+      erreurs = [MESSAGE_STOCKAGE];
+    }
+    afficherReglages();
+    ecranReglages.afficherErreurs(erreurs);
+  }
 
   // Filtre puis trie une copie pour l'affichage ; la liste en mémoire n'est pas touchée.
   function afficher() {

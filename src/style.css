@@ -110,6 +110,7 @@ h1 {
    ========================================================================== */
 .champ,
 .champ-raid,
+.champ-reglages,
 .filtre,
 .filtre-raid {
   display: grid;
@@ -118,6 +119,7 @@ h1 {
 
 .champ label,
 .champ-raid label,
+.champ-reglages label,
 .filtre label,
 .filtre-raid label {
   font-size: var(--texte-petit);
@@ -153,7 +155,8 @@ select:disabled {
 }
 
 .erreurs p,
-.erreurs-raid p {
+.erreurs-raid p,
+.erreurs-reglages p {
   margin: 0;
   color: var(--couleur-danger);
   font-weight: 600;
@@ -182,24 +185,28 @@ button:hover {
 }
 
 .bouton-valider,
-.bouton-valider-raid {
+.bouton-valider-raid,
+.bouton-enregistrer-cle {
   background: var(--couleur-primaire);
   border-color: var(--couleur-primaire);
   color: var(--couleur-surface);
 }
 
 .bouton-valider:hover,
-.bouton-valider-raid:hover {
+.bouton-valider-raid:hover,
+.bouton-enregistrer-cle:hover {
   background: var(--couleur-primaire-fonce);
   border-color: var(--couleur-primaire-fonce);
 }
 
-.bouton-supprimer {
+.bouton-supprimer,
+.bouton-effacer-cle {
   color: var(--couleur-danger);
   border-color: var(--couleur-danger);
 }
 
-.bouton-supprimer:hover {
+.bouton-supprimer:hover,
+.bouton-effacer-cle:hover {
   background: var(--couleur-danger);
   color: var(--couleur-surface);
 }
@@ -236,6 +243,43 @@ button:hover {
 .formulaire-titre {
   margin: 0;
   font-size: var(--texte-grand);
+}
+
+/* ==========================================================================
+   Réglages : clé API et modèle
+   ========================================================================== */
+.bouton-reglages {
+  margin-top: var(--espace-4);
+}
+
+.ecran-reglages {
+  max-width: 40rem;
+  margin: var(--espace-6) 0 0;
+  padding: var(--espace-4);
+  display: grid;
+  gap: var(--espace-4);
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+}
+
+.bouton-retour {
+  justify-self: start;
+}
+
+.reglages-titre {
+  margin: 0;
+  font-size: var(--texte-grand);
+}
+
+.formulaire-cle {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.etat-cle {
+  margin: 0;
+  font-weight: 600;
 }
 
 /* ==========================================================================
