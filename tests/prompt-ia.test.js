@@ -76,7 +76,14 @@ describe('consignes', () => {
     ['extrait avec les mots sur la date', /extrait.*mots sur la date/],
     ['ni météo, ni probabilité, ni impact', /ni météo, ni probabilité, ni impact/],
     ['une seule proposition par élément', /Une seule proposition par élément/],
+    ['problème : effet déjà constaté', /problème a déjà un effet constaté sur le projet \(retard, surcoût, livraison manquante\)/],
+    ['risque : effet à venir, même si la cause est connue', /risque est un obstacle.*encore à venir, même si sa cause est déjà connue/],
   ])('%s', (_nom, attendu) => {
     expect(construire().system).toMatch(attendu);
+  });
+
+  // Héliodore sert à la recette : citer ses éléments dans le prompt reviendrait à donner la réponse avant l'examen.
+  test('ne citent aucun élément du scénario de recette', () => {
+    expect(construire().system).not.toMatch(/héliodore|oracle|postgresql|messagerie|matrice des flux|licence/i);
   });
 });
