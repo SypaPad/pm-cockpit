@@ -1,10 +1,14 @@
 // Chef d'orchestre de la page : garde la liste des projets et les registres RAID en mémoire, relie
 // les formulaires, les règles métier (projets.js, raid.js), le stockage et l'affichage.
+import { appelerIA } from './appel-ia.js';
 import { creerBarreFiltres } from './barre-filtres.js';
+import { calculerCout } from './cout-ia.js';
+import { creerEcranCompteRendu, MESSAGE_SANS_CLE } from './ecran-compte-rendu.js';
 import { creerEcranReglages } from './ecran-reglages.js';
 import { creerFormulaire, MESSAGE_STOCKAGE } from './formulaire.js';
 import { afficherPortefeuille, MESSAGE_AUCUN_RESULTAT, MESSAGE_VIDE } from './portefeuille.js';
 import { ajouterProjet, dateDuJour, modifierProjet, supprimerProjet } from './projets.js';
+import { construireRequete, validerCompteRendu } from './prompt-ia.js';
 import {
   ajouterElement,
   clore,
@@ -19,6 +23,7 @@ import { charger, enregistrer } from './stockage.js';
 import { chargerRegistres, enregistrerRegistres } from './stockage-raid.js';
 import { chargerReglages, effacerCle, enregistrerCle, enregistrerModele } from './stockage-reglages.js';
 import { filtrerProjets, listePms, trierProjets } from './tri-filtres.js';
+import { verifierReponse } from './verifier-reponse.js';
 
 export function demarrerApplication(racine) {
   const charge = charger();
@@ -27,6 +32,8 @@ export function demarrerApplication(racine) {
   let idEnModification = null; // null = mode ajout
   let registres = chargerRegistres(); // { [id du projet]: [élément RAID, …] }
   let idProjetRaid = null; // projet dont le registre est ouvert ; null = aucun
+  let idProjetCompteRendu = null; // projet dont la zone « Compte rendu » est ouverte ; null = aucune
+  const ecransCompteRendu = new Map(); // id du projet → sa zone, créée à la première ouverture
 
   const formulaire = creerFormulaire({ onValider: valider, onAnnuler: passerEnAjout });
   // Le tri et les filtres ne sont pas enregistrés : à chaque ouverture, on repart du tri par défaut, sans filtre.
@@ -41,10 +48,7 @@ export function demarrerApplication(racine) {
   boutonReglages.type = 'button';
   boutonReglages.className = 'bouton-reglages';
   boutonReglages.textContent = 'Réglages';
-  boutonReglages.addEventListener('click', () => {
-    montrerReglages(true);
-    ecranReglages.placerFocus();
-  });
+  boutonReglages.addEventListener('click', ouvrirReglages);
   const ecranPortefeuille = document.createElement('div');
   ecranPortefeuille.className = 'ecran-portefeuille';
   ecranPortefeuille.append(boutonReglages, formulaire.element, barre.element, zoneListe);
@@ -63,6 +67,11 @@ export function demarrerApplication(racine) {
 
   passerEnAjout();
   afficher();
+
+  function ouvrirReglages() {
+    montrerReglages(true);
+    ecranReglages.placerFocus();
+  }
 
   function montrerReglages(visible) {
     ecranPortefeuille.hidden = visible;
@@ -101,9 +110,20 @@ export function demarrerApplication(racine) {
       onModifier: commencerModification,
       onSupprimer: supprimer,
       onRegistre: basculerRegistre,
-      panneau: idProjetRaid === null ? null : { idProjet: idProjetRaid, element: panneauRaid.element },
+      onCompteRendu: basculerCompteRendu,
+      panneau: panneauOuvert(),
       indicateurs: (projet) => indicateursDuRegistre(registreDuProjet(registres, projet.id), aujourdHui),
     });
+  }
+
+  // Un seul panneau à la fois : le registre ou le compte rendu d'un projet.
+  function panneauOuvert() {
+    if (idProjetRaid !== null) return { idProjet: idProjetRaid, element: panneauRaid.element, genre: 'registre' };
+    if (idProjetCompteRendu !== null) {
+      const { element } = ecransCompteRendu.get(idProjetCompteRendu);
+      return { idProjet: idProjetCompteRendu, element, genre: 'compte-rendu' };
+    }
+    return null;
   }
 
   function valider(donnees) {
@@ -131,6 +151,8 @@ export function demarrerApplication(racine) {
     // Le formulaire ne doit pas rester sur un projet qui n'existe plus.
     if (idEnModification === projet.id) passerEnAjout();
     if (idProjetRaid === projet.id) idProjetRaid = null;
+    if (idProjetCompteRendu === projet.id) idProjetCompteRendu = null;
+    ecransCompteRendu.delete(projet.id);
     afficher();
   }
 
@@ -175,9 +197,46 @@ export function demarrerApplication(racine) {
       idProjetRaid = null;
     } else {
       idProjetRaid = projet.id;
+      idProjetCompteRendu = null;
       panneauRaid.ouvrir(registreDuProjet(registres, projet.id));
     }
     afficher();
+  }
+
+  function basculerCompteRendu(projet) {
+    if (idProjetCompteRendu === projet.id) {
+      idProjetCompteRendu = null;
+    } else {
+      idProjetCompteRendu = projet.id;
+      idProjetRaid = null;
+      if (!ecransCompteRendu.has(projet.id)) {
+        const ecran = creerEcranCompteRendu({
+          onAnalyser: (saisie) => analyser(projet.id, ecran, saisie),
+          onReglages: ouvrirReglages,
+        });
+        ecransCompteRendu.set(projet.id, ecran);
+      }
+    }
+    afficher();
+  }
+
+  // Un appel payant à l'IA. Rien n'est écrit dans le registre : les propositions sont seulement montrées.
+  async function analyser(idProjet, ecran, { texte, date }) {
+    const erreurs = validerCompteRendu({ texte, date });
+    if (erreurs.length > 0) return ecran.afficherErreurs(erreurs);
+    const { cle, modele } = chargerReglages();
+    if (cle === null) return ecran.afficherErreurs([MESSAGE_SANS_CLE], { reglages: true });
+
+    ecran.demarrer();
+    const corps = construireRequete({ modele, texte, date, elements: registreDuProjet(registres, idProjet) });
+    const { reponse, erreur } = await appelerIA({ cle, corps });
+    // Le registre est relu ici : il a pu changer pendant l'appel.
+    const elements = registreDuProjet(registres, idProjet);
+    if (erreur) {
+      ecran.terminer({ erreur }, elements);
+    } else {
+      ecran.terminer({ ...verifierReponse(reponse, elements), cout: calculerCout(modele, reponse?.usage) }, elements);
+    }
   }
 
   function validerElementRaid(donnees, idElement) {

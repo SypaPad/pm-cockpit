@@ -11,15 +11,16 @@ export const MESSAGE_AUCUN_RESULTAT = 'Aucun projet ne correspond aux filtres';
 // - ecartes : nombre de projets illisibles écartés au chargement (voir stockage.js) ;
 // - messageVide : texte affiché si la liste est vide (par défaut MESSAGE_VIDE ;
 //   l'application passe MESSAGE_AUCUN_RESULTAT quand ce sont les filtres qui ont tout masqué) ;
-// - onModifier(projet), onSupprimer(projet), onRegistre(projet) : « rappels » appelés au clic
+// - onModifier(projet), onSupprimer(projet), onRegistre(projet), onCompteRendu(projet) : « rappels » appelés au clic
 //   sur les boutons de la carte. L'affichage ne décide rien : il prévient l'application, qui sait quoi faire.
-// - panneau : { idProjet, element } = registre RAID ouvert, placé sous la carte de ce projet.
+// - panneau : { idProjet, element, genre } = panneau ouvert, placé sous la carte de ce projet ;
+//   genre = 'registre' (par défaut) ou 'compte-rendu'.
 //   C'est toujours le même élément de la page qui est déplacé : la saisie en cours y est gardée.
 // - indicateurs(projet) → { actionsEnRetard, risquesHauts } : l'application les calcule, la carte les affiche.
 export function afficherPortefeuille(
   conteneur,
   projets,
-  { ecartes = 0, messageVide = MESSAGE_VIDE, onModifier, onSupprimer, onRegistre, panneau = null, indicateurs = null } = {},
+  { ecartes = 0, messageVide = MESSAGE_VIDE, onModifier, onSupprimer, onRegistre, onCompteRendu, panneau = null, indicateurs = null } = {},
 ) {
   const elements = [];
 
@@ -30,7 +31,9 @@ export function afficherPortefeuille(
   } else {
     const liste = element('ul', 'portefeuille');
     liste.append(
-      ...projets.map((projet) => carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau, indicateurs })),
+      ...projets.map((projet) =>
+        carteProjet(projet, { onModifier, onSupprimer, onRegistre, onCompteRendu, panneau, indicateurs }),
+      ),
     );
     elements.push(liste);
   }
@@ -38,7 +41,7 @@ export function afficherPortefeuille(
   conteneur.replaceChildren(...elements);
 }
 
-function carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau, indicateurs }) {
+function carteProjet(projet, { onModifier, onSupprimer, onRegistre, onCompteRendu, panneau, indicateurs }) {
   const carte = element('li', 'projet');
   carte.append(
     element('h2', 'projet-titre', projet.titre),
@@ -57,10 +60,16 @@ function carteProjet(projet, { onModifier, onSupprimer, onRegistre, panneau, ind
   const boutons = [];
   if (onModifier) boutons.push(boutonCarte('Modifier', 'bouton-modifier', projet, onModifier));
   const ouvert = panneau?.idProjet === projet.id;
+  const genreOuvert = ouvert ? (panneau.genre ?? 'registre') : null;
+  // aria-expanded dit aux lecteurs d'écran si le panneau commandé par ce bouton est ouvert.
   if (onRegistre) {
     const bouton = boutonCarte('Registre RAID', 'bouton-registre', projet, onRegistre);
-    // aria-expanded dit aux lecteurs d'écran si le panneau commandé par ce bouton est ouvert.
-    bouton.setAttribute('aria-expanded', String(ouvert));
+    bouton.setAttribute('aria-expanded', String(genreOuvert === 'registre'));
+    boutons.push(bouton);
+  }
+  if (onCompteRendu) {
+    const bouton = boutonCarte('Compte rendu', 'bouton-compte-rendu', projet, onCompteRendu);
+    bouton.setAttribute('aria-expanded', String(genreOuvert === 'compte-rendu'));
     boutons.push(bouton);
   }
   if (onSupprimer) boutons.push(boutonCarte('Supprimer', 'bouton-supprimer', projet, onSupprimer));
