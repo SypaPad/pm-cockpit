@@ -77,6 +77,8 @@ describe('consignes', () => {
     ['ni météo, ni probabilité, ni impact', /ni météo, ni probabilité, ni impact/],
     ['une seule proposition par élément', /Une seule proposition par élément/],
     ['problème : effet déjà constaté', /problème a déjà un effet constaté sur le projet \(retard, surcoût, livraison manquante\)/],
+    ['une phrase, plusieurs éléments', /même phrase peut justifier plusieurs propositions, sur des éléments différents/],
+    ['situation changée : mise à jour, même à statut égal', /situation d'un élément existant change, mets-le à jour même si son statut reste le même.*intitulé doit décrire la situation actuelle/],
     ['risque : effet à venir, même si la cause est connue', /risque est un obstacle.*encore à venir, même si sa cause est déjà connue/],
   ])('%s', (_nom, attendu) => {
     expect(construire().system).toMatch(attendu);
