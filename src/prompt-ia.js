@@ -14,6 +14,7 @@ Propose ce qu'il faut créer, mettre à jour ou clore dans le registre :
 - Repère les actions, risques, problèmes et décisions du compte rendu.
 - Un problème a déjà un effet constaté sur le projet (retard, surcoût, livraison manquante). Un risque est un obstacle ou une incertitude dont l'effet sur le projet est encore à venir, même si sa cause est déjà connue.
 - Si le compte rendu parle d'un élément déjà présent dans le registre, reprends son id avec "mettre_a_jour" ou "clore" : ne crée pas de doublon.
+- Une même phrase peut justifier plusieurs propositions, sur des éléments différents. Si la situation d'un élément existant change, mets-le à jour même si son statut reste le même : son intitulé doit décrire la situation actuelle.
 - Propose "clore" pour une action réalisée, un risque levé, une décision en attente désormais prise ou un problème résolu.
 - Crée une décision déjà prise avec le statut "clos". Toute autre création a le statut "ouvert".
 - Une seule proposition par élément existant.
